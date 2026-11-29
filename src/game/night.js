@@ -203,12 +203,12 @@ export const night = async (g) => {
   if (!alive(g)) return
   const necro = await stepNecro(g)
   if (!alive(g)) return
-  // Le Garde et la Voyante n’ont aucun lien entre eux : leur ordre de réveil change chaque nuit.
-  // (Les Loups passent toujours après le Garde, et la Sorcière après les Loups.)
-  for (const step of shuffle([stepGarde, stepVoyante])) {
-    await step(g)
-    if (!alive(g)) return
-  }
+  // Ordre classique du Loup-Garou, identique chaque nuit : Garde → Voyante → Loups → Sorcière
+  // (le Nécromancien, rôle ajouté, se réveille en premier et joue en parallèle).
+  await stepGarde(g)
+  if (!alive(g)) return
+  await stepVoyante(g)
+  if (!alive(g)) return
   await stepLoups(g)
   if (!alive(g)) return
   await stepSorciere(g)

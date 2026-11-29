@@ -1,26 +1,27 @@
 {
   "name": "loup-garou-bot",
   "version": "1.0.0",
-  "description": "Bot WhatsApp du jeu du Loup-Garou (garde, sorcière, chasseur, voyante bavarde, loups, villageois)",
+  "description": "Bot WhatsApp du jeu du Loup-Garou (garde, sorcière, chasseur, voyante bavarde, loups, nécromancien, mentaliste, villageois)",
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "dev": "node index.js",
-    "start": "pm2 start ecosystem.config.cjs",
-    "stop": "pm2 stop loup-garou",
-    "restart": "pm2 restart loup-garou",
-    "delete": "pm2 delete loup-garou",
-    "logs": "pm2 logs loup-garou",
-    "status": "pm2 status"
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "lint": "eslint .",
+    "test": "node --test \"test/**/*.test.js\"",
+    "healthcheck": "node healthcheck.js"
   },
   "engines": {
     "node": ">=22.13"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "latest",
+    "@whiskeysockets/baileys": "7.0.0-rc14",
     "pino": "^9.0.0",
-    "pm2": "^5.4.0",
     "qrcode-terminal": "^0.12.0",
     "sharp": "^0.33.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "globals": "^17.0.0"
   }
 }

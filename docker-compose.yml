@@ -1,0 +1,30 @@
+# Lancement du bot depuis ce dossier :  docker compose up -d --build
+# (le déploiement automatique fait exactement cela, après un « git pull »)
+name: wolfbot
+
+services:
+  wolfbot:
+    image: wolfbot:local
+    build: .
+    container_name: wolfbot
+    init: true # gère proprement les signaux et les processus zombies
+    restart: unless-stopped
+    # Le conteneur tourne avec l'utilisateur propriétaire de ce dossier (BOT_UID / BOT_GID, écrits dans .env par le déploiement)
+    user: "${BOT_UID:-1000}:${BOT_GID:-1000}"
+    # .env contient la configuration du bot (voir .env.example)
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: ${TZ:-Africa/Douala}
+      AUTH_DIR: /app/auth
+      DATA_DIR: /app/data
+    volumes:
+      - ./auth:/app/auth # session WhatsApp : à ne JAMAIS perdre (sinon il faut re-lier le téléphone)
+      - ./data:/app/data # base SQLite : statistiques, historique des rôles, parties à reprendre
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

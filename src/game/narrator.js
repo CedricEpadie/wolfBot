@@ -1,7 +1,7 @@
 // 🎙️ Le narrateur : plusieurs phrases par événement, tirées au hasard (jamais deux fois la même d’affilée).
 //
 // Pour AJOUTER une phrase : l’ajouter à la liste de l’événement dans BANK.
-// Pour AJOUTER un événement : créer une clé dans BANK, puis l’utiliser avec tell('ma.cle', { player: … }).
+// Pour AJOUTER un événement : créer une clé dans BANK, puis l’utiliser avec tell("ma.cle", { player: … }).
 // Les {variables} sont remplacées par les valeurs passées à tell().
 //
 // ⚠️ Règles d’équité à respecter quand tu écris des phrases :
@@ -319,3 +319,4 @@ export const epitaph = (p) => {
 }
 
 export const narratorKeys = () => Object.keys(BANK)
+export const phrasesOf = (key) => BANK[key] // utilisé par les tests

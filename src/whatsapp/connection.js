@@ -1,5 +1,6 @@
 // 🔌 Connexion WhatsApp (Baileys) : QR / code de jumelage, reconnexion, réception des messages
 import fs from 'node:fs'
+import path from 'node:path'
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import qrcode from 'qrcode-terminal'
@@ -7,11 +8,21 @@ import { AUTH_DIR, PAIRING_NUMBER, P, ROLE_DELIVERY, WOLF_GROUP } from '../confi
 import { num } from '../utils.js'
 import { setSock } from './socket.js'
 import { cleanupOrphans } from '../game/wolfGroup.js'
+import { startHeartbeat, stopHeartbeat } from '../health.js'
 import { resumeGames } from '../game/resume.js'
 import { onMessage } from '../handlers/messages.js'
 
 // ───────── Connexion WhatsApp ─────────
 let pairingRequested = false
+
+// Vide le dossier de session SANS le supprimer : sous Docker c'est un volume monté, et supprimer un point de montage échoue (EBUSY)
+const clearAuthDir = () => {
+  try {
+    for (const f of fs.readdirSync(AUTH_DIR)) fs.rmSync(path.join(AUTH_DIR, f), { recursive: true, force: true })
+  } catch (e) {
+    console.warn('[loup-garou] nettoyage de la session impossible :', e.message)
+  }
+}
 
 export const start = async () => {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR)
@@ -56,6 +67,7 @@ export const start = async () => {
 
     if (connection === 'open') {
       pairingRequested = false
+      startHeartbeat() // signal de vie pour le HEALTHCHECK Docker
       console.log(`✅ Bot connecté (${num(current.user?.id)}). Préfixe : ${P} • Cartes : ${ROLE_DELIVERY} • Groupe des loups : ${WOLF_GROUP}`)
       // D’abord reprendre les parties sauvegardées, puis dissoudre les groupes de loups orphelins (ceux des parties reprises sont conservés)
       resumeGames()
@@ -66,10 +78,11 @@ export const start = async () => {
 
     if (connection === 'close') {
       pairingRequested = false
+      stopHeartbeat()
       const code = lastDisconnect?.error?.output?.statusCode
       if (code === DisconnectReason.loggedOut) {
         console.error('🔒 Session déconnectée par WhatsApp (401). Session supprimée : une nouvelle liaison est nécessaire.')
-        fs.rmSync(AUTH_DIR, { recursive: true, force: true })
+        clearAuthDir()
         setTimeout(() => start().catch(console.error), 2000)
       } else {
         console.warn(`⚠️ Connexion fermée (code ${code ?? '?'}), reconnexion…`)

@@ -1,0 +1,71 @@
+# Déploiement du bot
+#
+#   Pull request  →  tests seulement (rien n'est déployé)
+#   Push sur master →  tests → le VPS fait « git pull » puis reconstruit et relance le conteneur
+#
+# Secrets à créer dans GitHub (Settings → Secrets and variables → Actions) : voir docs/DEPLOIEMENT.md
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_PATH, DEPLOY_SSH_KEY  (+ facultatifs : DEPLOY_KNOWN_HOSTS, DEPLOY_PORT)
+name: Déploiement
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch: # bouton « Run workflow » : redéployer sans nouveau commit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # on n'interrompt jamais un déploiement en cours
+
+jobs:
+  # ───────────── 1. Qualité : lint + tests ─────────────
+  test:
+    name: Lint et tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  # ───────────── 2. Déploiement sur le VPS ─────────────
+  deploy:
+    name: Déploiement sur le VPS
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Préparer la connexion SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts          # empreinte fournie : connexion vérifiée
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS absent : l'empreinte du serveur est relevée à la volée (moins sûr)."
+            ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          fi
+
+      - name: Mettre à jour le VPS (git pull + docker compose up --build)
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "DEPLOY_PATH='$DEPLOY_PATH' COMMIT='$GITHUB_SHA' bash -s" < scripts/deploy.sh

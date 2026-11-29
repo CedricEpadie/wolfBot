@@ -1,0 +1,83 @@
+import './setup.js'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+import { mkPlayer } from './helpers.js'
+
+// Ordre RÉEL du démarrage (main.js) : les modules de cartes sont importés AVANT le chargement des images de rôles.
+// (Un bug a déjà fait disparaître les icônes d'en-tête à cause de cet ordre : ce test le garde à l'œil.)
+const render = await import('../src/cards/render.js')
+const info = await import('../src/cards/infoCards.js')
+const end = await import('../src/cards/endCards.js')
+const stats = await import('../src/cards/statsCard.js')
+const { loadNameAssets, loadEmoji } = await import('../src/cards/assets.js')
+const { ROLES, ROLE_ORDER, composition } = await import('../src/game/roles.js')
+loadNameAssets()
+loadEmoji()
+
+const NAMES = ['Aïcha 🌸', 'Brice', 'Carine', 'David 🔥', 'Esther', 'Fabrice-Alexandre Montgolfier', 'Gilles', 'Hawa', 'Ibrahim', 'Jolie', 'Kévin', 'Léa 🌙', 'Moussa', 'Nadia', 'Olivier', 'Prisca', 'Quentin', 'Rosalie', 'Samuel', 'Thérèse']
+const people = (n) => NAMES.slice(0, n).map((name, i) => mkPlayer(i + 1, 'villageois', true, { name }))
+
+// Vérifie : vrai JPEG, largeur 900, hauteur raisonnable
+const check = async (buf, label, maxH = 2200) => {
+  assert.ok(Buffer.isBuffer(buf) && buf[0] === 0xff && buf[1] === 0xd8, `${label} : JPEG`)
+  const m = await sharp(buf).metadata()
+  assert.equal(m.width, 900, `${label} : largeur`)
+  assert.ok(m.height > 300 && m.height <= maxH, `${label} : hauteur ${m.height}`)
+  return m
+}
+
+test('cartes de rôle : les 8 rôles', async () => {
+  for (const r of ROLE_ORDER) await check(await render.bigCard({ role: r, title: ROLES[r].label, subtitle: ROLES[r].camp, lines: ROLES[r].lines }), `rôle ${r}`)
+})
+
+test('carte de rôle : une ligne démesurée (complices du loup) ne déborde pas', async () => {
+  await check(await render.bigCard({ role: 'loup', title: 'LOUP-GAROU', subtitle: 'Camp : les Loups-Garous', lines: ['Chaque nuit…', 'vous choisissez une victime.', 'Tes complices : ' + NAMES.slice(0, 6).join(', ')] }), 'loup long')
+})
+
+test('cartes de choix : de 2 à 20 joueurs, avec notes longues', async () => {
+  for (const n of [2, 6, 7, 8, 12, 20]) {
+    await check(await render.listCard({ role: 'voyante', title: 'QUI SONDER ?', subtitle: 'Réponds avec un numéro • 40 s', items: people(n), notes: ['Le village connaîtra le rôle découvert.'] }), `liste ${n}`)
+  }
+  await check(await render.listCard({ role: 'sorciere', title: 'TES POTIONS', subtitle: 'Les loups ont attaqué : ' + NAMES[5], items: people(9), notes: ['Potion de vie : disponible • Potion de mort : utilisée', '« vie » : sauver la victime', '« mort N » : empoisonner le joueur N'] }), 'sorcière')
+})
+
+test('cartes d’information : règles, rôles, composition type et composition réelle', async () => {
+  await check(await info.rulesCard(), 'règles')
+  await check(await info.rolesCard(), 'rôles')
+  await check(await info.compositionCard(), 'composition type')
+  await check(await info.compositionCard({ highlight: 12 }), 'composition surlignée')
+  for (const n of [6, 12, 20]) await check(await info.gameCompositionCard(composition(n)), `composition réelle ${n}`)
+})
+
+const dead = (kind, no) => ({ alive: false, death: { kind, no } })
+const game = (n) => ({
+  nightNo: 4,
+  players: composition(n, { random: false }).map((role, i) => mkPlayer(i + 1, role, i % 3 === 0, { name: NAMES[i % NAMES.length], wasMayor: i === 2, ...(i % 3 ? dead(['vote', 'wolves', 'poison', 'hunter'][i % 4], 1 + (i % 3)) : {}) })),
+})
+
+test('récap de fin : 6, 10 (1 colonne) et 20 joueurs (2 colonnes), 3 issues', async () => {
+  for (const n of [6, 10, 20]) for (const w of ['village', 'loups', 'egalite']) await check(await end.recapCard(game(n), w), `récap ${n}/${w}`)
+})
+
+test('podium : avec gagnants, sans gagnant, un seul joueur', async () => {
+  const e = (i, name, wins, played) => ({ jid: mkPlayer(i).jid, name, wins, played })
+  await check(await end.podiumCard({ entries: [e(1, 'Aïcha 🌸', 12, 20), e(2, 'Brice', 9, 18), e(3, 'Carine', 7, 21), e(4, 'David', 0, 6)], gained: new Set([mkPlayer(2).jid]) }), 'podium complet')
+  await check(await end.podiumCard({ entries: [e(4, 'David', 0, 6), e(5, 'Esther', 0, 2)] }), 'sans gagnant', 1200)
+  await check(await end.podiumCard({ entries: [e(1, 'Seul', 3, 3)] }), 'un seul', 1400)
+})
+
+test('carte de statistiques : joueur expérimenté, nouveau joueur, nom long à emoji', async () => {
+  const base = { jid: mkPlayer(1).jid, name: NAMES[5] + ' 🔥', played: 23, wins: 11, winsWolf: 4, winsVillage: 7, survived: 9, mayor: 3, streak: 2, bestStreak: 5, roles: { loup: 7, villageois: 6, sorciere: 3, voyante: 2, garde: 2, chasseur: 1, necromancien: 1, mentaliste: 1 } }
+  await check(await stats.statsCard({ entry: base, rank: { rank: 2, total: 14 }, recent: ['loup', 'sorciere', 'villageois', 'garde', 'loup', 'voyante'] }), 'stats complet')
+  await check(await stats.statsCard({ entry: { ...base, name: '', played: 1, wins: 0, winsWolf: 0, winsVillage: 0, survived: 0, mayor: 0, streak: 0, bestStreak: 0, roles: { villageois: 1 } }, rank: null, recent: [] }), 'stats nouveau', 1400)
+})
+
+test('les icônes d’en-tête sont bien dessinées (les images de rôles sont chargées APRÈS l’import des cartes)', async () => {
+  for (const [label, buf] of [['règles', await info.rulesCard()], ['rôles', await info.rolesCard()], ['composition', await info.compositionCard()], ['composition réelle', await info.gameCompositionCard(composition(10))]]) {
+    const { data, info: i } = await sharp(buf).extract({ left: 48, top: 36, width: 108, height: 100 }).raw().toBuffer({ resolveWithObject: true })
+    let lit = 0
+    for (let p = 0; p < data.length; p += i.channels) if (data[p] > 120 && data[p + 1] > 120) lit++
+    assert.ok(lit > 1500, `${label} : icône d'en-tête absente (${lit} pixels clairs)`)
+  }
+})

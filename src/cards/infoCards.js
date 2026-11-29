@@ -24,7 +24,7 @@ const ruleSections = () => [
     title: 'La nuit — le groupe est fermé',
     color: '#b57cff',
     items: [
-      { icon: '⏰', text: `Les rôles se réveillent un à un${NECROMANCER ? ' (le Nécromancien en premier)' : ''} : le Garde et la Voyante dans un ordre variable, puis les Loups, puis la Sorcière.` },
+      { icon: '⏰', text: `Les rôles se réveillent un à un${NECROMANCER ? ' (le Nécromancien en premier)' : ''} : le Garde, la Voyante, les Loups, puis la Sorcière.` },
       { icon: '📩', text: 'Chaque pouvoir s’utilise en privé : réponds par le numéro affiché sur ta carte.' },
       { icon: '🔮', text: `La Voyante est bavarde : le rôle qu’elle découvre est annoncé à tous${VOYANTE_REVEAL_NAME ? ', avec le nom du joueur' : ' (sans le nom)'}.` },
     ],

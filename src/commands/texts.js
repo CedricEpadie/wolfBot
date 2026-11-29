@@ -5,7 +5,7 @@ import { ROLES, ROLE_ORDER, compoText } from '../game/roles.js'
 export const RULES = () =>
   `📖 *RÈGLES DU LOUP-GAROU*\n\n` +
   `🏡 *Village* : démasquer et éliminer tous les loups.\n🐺 *Loups-Garous* : devenir aussi nombreux que les autres joueurs.\n\n` +
-  `🌙 *La nuit* (le groupe est fermé) : le Garde protège et la Voyante sonde (dans un ordre variable chaque nuit), puis les Loups choisissent une victime, puis la Sorcière agit. Tout se passe par cartes numérotées en privé.\n` +
+  `🌙 *La nuit* (le groupe est fermé) : le Garde protège, la Voyante sonde, les Loups choisissent une victime, puis la Sorcière agit. Tout se passe par cartes numérotées en privé.\n` +
   `☀️ *Le jour* (le groupe est rouvert) : le bot annonce les morts (et leur rôle), le village débat puis vote. Le joueur le plus voté est éliminé (${MAYOR ? 'égalité = le maire tranche' : 'égalité = personne'}).\n` +
   (MAYOR ? `👑 *Le maire* est élu au jour 1 : sa voix compte double, il tranche les égalités et désigne son successeur s’il meurt.\n` : '') +
   `\n` +

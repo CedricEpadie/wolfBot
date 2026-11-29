@@ -1,0 +1,24 @@
+# Rien de secret ni d'inutile dans l'image
+.git
+.github
+.gitignore
+.gitattributes
+node_modules
+npm-debug.log*
+
+# Secrets et données : JAMAIS dans l'image (ils sont montés en volumes / fournis par .env sur le serveur)
+.env
+.env.*
+auth
+data
+wolf-groups.json
+
+# Outils de développement et documentation
+test
+docs
+scripts
+eslint.config.js
+*.md
+Dockerfile
+.dockerignore
+docker-compose*.yml

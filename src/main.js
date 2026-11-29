@@ -5,6 +5,17 @@ import { loadNameAssets, loadEmoji } from './cards/assets.js'
 import { bigCard, listCard } from './cards/render.js'
 import { rulesCard, rolesCard, compositionCard } from './cards/infoCards.js'
 import { start } from './whatsapp/connection.js'
+import { stopHeartbeat } from './health.js'
+
+// Arrêt demandé (docker stop, déploiement…) : les parties en cours sont sauvegardées à chaque début de nuit/jour
+// et reprises automatiquement au prochain démarrage.
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    console.log(`[loup-garou] ${signal} reçu : arrêt du bot (les parties en cours seront reprises au redémarrage).`)
+    stopHeartbeat()
+    process.exit(0)
+  })
+}
 
 process.on('unhandledRejection', (e) => console.error('unhandledRejection :', e))
 process.on('uncaughtException', (e) => console.error('uncaughtException :', e))

@@ -1,6 +1,6 @@
 # 🐺 Bot WhatsApp — Loup-Garou
 
-Bot autonome (Baileys), lancé en arrière-plan avec **pm2** via **yarn**. Préfixe par défaut : `/`.
+Bot autonome (Baileys), exécuté dans **Docker** et déployé par CI/CD. Préfixe par défaut : `/`.
 
 ## Rôles
 
@@ -20,22 +20,26 @@ Composition **tirée au sort à chaque partie** (**6 à 20 joueurs**, `MAX_PLAYE
 
 ## Installation
 
+Le bot tourne dans **Docker**, construit depuis le dossier du bot sur le VPS, et redéployé automatiquement par **GitHub Actions** à chaque `git push` sur `master` (tests → `git pull` sur le VPS → `docker compose up -d --build`).
+👉 **Guide pas à pas : [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md)** (clé SSH, secrets GitHub, arrêt de pm2, vérifications, retour arrière, sauvegardes, dépannage).
+
+Lancement manuel, dans le dossier du bot (Docker requis) :
+
 ```bash
-yarn install
-cp .env.example .env     # puis ajuste si besoin
-yarn dev                 # première connexion : scanne le QR (WhatsApp → Appareils connectés), puis Ctrl+C
-yarn start               # lance le bot en arrière-plan (pm2)
+cp .env.example .env            # puis ajuste, par ex. PAIRING_NUMBER=237XXXXXXXXX pour lier sans QR
+docker compose up -d --build    # construit l'image et lance le bot
+docker compose logs -f wolfbot  # code de jumelage / QR à la première liaison
 ```
 
-Sans QR : renseigne `PAIRING_NUMBER` dans `.env`, lance `yarn start`, puis lis le code de jumelage avec `yarn logs`.
+Sans Docker (développement) : Node **≥ 22.13**, puis `npm ci`, `npm run dev` (redémarre à chaque modification), `npm run lint`, `npm test`.
 
-| Commande | Effet |
+| Commande (dans le dossier du bot) | Effet |
 |---|---|
-| `yarn start` / `stop` / `restart` / `delete` | gère le bot en arrière-plan |
-| `yarn logs` | logs en direct |
-| `yarn status` | état du processus |
+| `docker compose logs -f wolfbot` | logs en direct |
+| `docker compose ps` | état : `healthy` = connecté à WhatsApp |
+| `docker compose restart wolfbot` | redémarrer |
 
-Démarrage automatique au boot du serveur : `yarn pm2 startup` (copie la commande `sudo` affichée), puis `yarn start` et `yarn pm2 save`.
+Les données persistantes restent **dans le dossier du bot** : `auth/` (session WhatsApp), `data/` (base SQLite) et `.env` — hors de git, jamais écrasés par un déploiement. Le conteneur n'expose aucun port et signale à Docker s'il est connecté (`healthcheck`).
 
 ## Important : le bot doit être ADMIN du groupe
 
@@ -111,7 +115,7 @@ Les cartes affichent le nom de **profil** du joueur, pas le nom enregistré dans
 
 1. `/loup` ouvre le salon (rappels de décompte), `/loup join` pour rejoindre, `/loup go` pour lancer (départ auto sinon).
 2. **Distribution** des cartes avec barre de progression, puis composition annoncée.
-3. **Nuit** (groupe fermé) : 👻 Nécromancien (en parallèle) → 🛡️ Garde et 🔮 Voyante (ordre tiré au sort chaque nuit) → 🐺 Loups → 🧙‍♀️ Sorcière. Chaque étape est annoncée dans le groupe ;
+3. **Nuit** (groupe fermé) : 👻 Nécromancien (en parallèle) → 🛡️ Garde → 🔮 Voyante → 🐺 Loups → 🧙‍♀️ Sorcière (l'ordre classique du jeu). Chaque étape est annoncée dans le groupe ;
    un rôle mort attend un temps aléatoire pour ne rien révéler. Les loups discutent et votent dans leur groupe secret, ouvert seulement pendant leur étape (ou par cartes privées si le groupe est désactivé).
 4. **Jour** (groupe rouvert) : annonce dramatique des morts (rôle révélé + épitaphe), annonce de la voyante bavarde, débat chronométré,
    puis **vote** : la liste des joueurs en vie est envoyée dans le groupe, on vote en **mentionnant (@)** le suspect : un seul @ par message, et répondre à un message ne vote pas.
@@ -122,7 +126,6 @@ Les cartes affichent le nom de **profil** du joueur, pas le nom enregistré dans
 Tout ce qui est « au hasard » passe par un seul module, `src/random.js` : générateur **cryptographique** (`node:crypto`), mélange de Fisher-Yates sans biais (vérifié par test du χ² : permutations et positions équiprobables), jamais `Math.random`.
 - **Rotation des rôles** (`ROLE_ROTATION`, 0 à 1, défaut 0,8) : un tirage 100 % indépendant produit beaucoup de répétitions (à 20 joueurs, ~27 % retombent sur le rôle de la partie précédente). Le bot garde en base (`role_history`) les rôles reçus lors des 4 dernières parties de chaque joueur dans le groupe et **réduit la probabilité de retomber sur un rôle déjà reçu** (jamais à zéro : « moins probable », pas « impossible »). Mesuré sur 30 000 parties simulées à 20 joueurs : même rôle que la partie précédente 26,5 % → **17 %**, loup deux fois de suite 30 % → **18 %**, séries de 3 d'affilée ÷ 2,3, sans changer la fréquence moyenne de chaque rôle ni favoriser un siège. `ROLE_ROTATION=0` redonne le hasard pur sans mémoire.
 - **Composition variable** (`COMPOSITION_RANDOM`, défaut true) : dès 10 joueurs, 1 loup de plus ou de moins (25 % / 50 % / 25 %, jamais plus de 42 % de loups) ; dès 7 joueurs, un rôle spécial peut manquer (30 %, ou deux : 10 %, toujours au moins 3) et le Nécromancien ou le Mentaliste peut venir « en invité » avant son seuil habituel (25 %). À 6 joueurs la partie reste classique. La **vraie** composition est annoncée en image au lancement ; le tableau de `/loup roles` montre la composition type.
-- **Ordre de la nuit** : le Garde et la Voyante (indépendants) se réveillent dans un ordre tiré au sort chaque nuit.
 - **Annonce des morts de nuit** : l'ordre est tiré au sort. (Avant, la victime des loups était toujours annoncée avant celle du poison, ce qui trahissait la Sorcière.)
 - **Narrateur** : chaque événement pioche **sans remise** dans ses variantes (une phrase ne revient qu'après avoir vu toutes les autres), au lieu d'un simple « pas deux fois la même de suite ». Idem pour les épitaphes.
 - Aussi tirés avec ce générateur : ordre des choix sur chaque carte (différent pour chaque joueur), égalités du maire, victime des loups en cas d'égalité, durée des étapes factices de nuit.
