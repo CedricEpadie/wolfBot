@@ -3,6 +3,7 @@ import './fonts.js' // doit rester le premier import : configure les polices ava
 import { esc } from '../utils.js'
 import { NAME_EMOJI } from './assets.js'
 import { textW, EMOJI_W } from './names.js'
+import { renderGate } from './renderGate.js'
 
 let sharp = null
 try {
@@ -16,10 +17,13 @@ export const FONT = 'DejaVu Sans, Arial, Helvetica, sans-serif'
 export const txt = (x, y, size, fill, content, { bold = false, anchor = 'middle' } = {}) =>
   `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${FONT}" font-size="${size}"${bold ? ' font-weight="bold"' : ''} fill="${fill}">${esc(content)}</text>`
 
-export const toJpeg = (svg) => {
+const encode = (svg) => {
   if (!sharp) throw new Error('le module « sharp » n’est pas installé')
   return sharp(Buffer.from(svg)).jpeg({ quality: 93 }).toBuffer()
 }
+
+// Tous les rendus passent par la porte du moteur d’images : file d’attente (2 à la fois) et mode dégradé (voir renderGate.js)
+export const toJpeg = (svg) => renderGate.submit(() => encode(svg))
 
 // Nom de joueur (segments texte + emojis) dessiné à partir de (x, y)
 export const nameSvg = (segs, x, y, size, fill) => {

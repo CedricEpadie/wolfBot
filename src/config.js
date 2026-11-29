@@ -77,3 +77,30 @@ export const ROLE_ROTATION = Number.isFinite(rotation) ? Math.min(1, Math.max(0,
 // Composition variable : ±1 loup dès 10 joueurs, rôles spéciaux parfois absents ou remplacés par un « invité »
 // (false = composition fixe, toujours identique pour un nombre de joueurs donné)
 export const COMPOSITION_RANDOM = (process.env.COMPOSITION_RANDOM || 'true').toLowerCase() !== 'false'
+
+// ───────── Moteur d’images : file d’attente et mode dégradé ─────────
+// Au plus RENDER_CONCURRENCY images sont fabriquées en même temps (évite les pics de mémoire quand plusieurs groupes jouent).
+// Si le moteur échoue RENDER_FAIL_LIMIT fois de suite, dépasse RENDER_TIMEOUT_SECONDS ou si plus de RENDER_MAX_PENDING images
+// attendent, le bot bascule seul en cartes texte et prévient ADMIN_NUMBERS ; il retente une image toutes les RENDER_RECOVER_SECONDS.
+export const RENDER_CONCURRENCY = Math.max(1, Math.floor(Number(process.env.RENDER_CONCURRENCY)) || 2)
+export const RENDER_MAX_PENDING = Math.max(1, Math.floor(Number(process.env.RENDER_MAX_PENDING)) || 24)
+export const RENDER_TIMEOUT_SECONDS = Math.max(1, Number(process.env.RENDER_TIMEOUT_SECONDS) || 20)
+export const RENDER_FAIL_LIMIT = Math.max(1, Math.floor(Number(process.env.RENDER_FAIL_LIMIT)) || 3)
+export const RENDER_RECOVER_SECONDS = Math.max(1, Number(process.env.RENDER_RECOVER_SECONDS) || 60)
+// Numéros des administrateurs du bot (indicatif inclus, sans +, séparés par des virgules) : ils reçoivent les alertes en privé
+export const ADMIN_NUMBERS = (process.env.ADMIN_NUMBERS || '')
+  .split(/[,;\n]+/) // séparateurs : virgule, point-virgule, retour à la ligne (un numéro peut contenir des espaces : « +237 600 00 00 01 »)
+  .map((n) => n.replace(/\D/g, ''))
+  .filter(Boolean)
+
+// ───────── Anti-spam des commandes qui envoient une image ─────────
+// Délai (en secondes) entre deux usages d’une même commande par un même joueur dans un groupe (0 = pas de limite).
+const seconds = (name, def) => {
+  const v = Number.parseFloat(process.env[name])
+  return Number.isFinite(v) && v >= 0 ? v : def
+}
+export const CMD_COOLDOWNS = {
+  top: seconds('COOLDOWN_TOP', 60),
+  stats: seconds('COOLDOWN_STATS', 30),
+  etat: seconds('COOLDOWN_ETAT', 15),
+}

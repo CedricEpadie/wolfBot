@@ -65,11 +65,19 @@ export const sendText = async (jids, text, { destruct = 0 } = {}) => {
 // Retourne { ok: true } ou { ok: false, error }.
 export const sendCard = async (p, renderFn, fallbackText, caption) => {
   let content
-  try {
-    content = ROLE_DELIVERY === 'text' ? { text: fallbackText } : { image: await renderFn(), mimetype: 'image/jpeg', caption }
-  } catch (e) {
-    console.error('[loup-garou] génération de la carte impossible :', e.message)
-    return { ok: false, error: `génération de la carte impossible (${e.message})` }
+  if (ROLE_DELIVERY === 'text') content = { text: fallbackText }
+  else {
+    try {
+      content = { image: await renderFn(), mimetype: 'image/jpeg', caption }
+    } catch (e) {
+      // Moteur d’images en panne ou surchargé (mode dégradé, voir renderGate.js) : la carte part en texte au lieu d’échouer
+      if (!fallbackText) {
+        console.error('[loup-garou] génération de la carte impossible :', e.message)
+        return { ok: false, error: `génération de la carte impossible (${e.message})` }
+      }
+      if (e.name !== 'RenderUnavailable') console.error('[loup-garou] génération de la carte impossible, envoi en texte :', e.message)
+      content = { text: fallbackText }
+    }
   }
   let lastError = 'erreur inconnue'
   for (const jid of [...new Set([p.dm, p.jid].filter(Boolean))]) {

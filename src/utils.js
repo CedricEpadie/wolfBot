@@ -25,9 +25,13 @@ export const norm = (s) =>
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 export const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const progressBar = (done, total) => '▰'.repeat(done) + '▱'.repeat(total - done)
+// Retourne true si `id` est encore en attente ; sinon démarre le délai et retourne false.
 export const onCooldown = (id, seconds) => {
   const now = Date.now()
   if ((cooldowns.get(id) || 0) > now) return true
+  if (cooldowns.size > 1000) for (const [k, until] of cooldowns) if (until <= now) cooldowns.delete(k) // purge des délais expirés
   cooldowns.set(id, now + seconds * 1000)
   return false
 }
+// Secondes restantes avant la fin du délai `id` (0 s’il n’y en a pas)
+export const cooldownLeft = (id) => Math.max(0, Math.ceil(((cooldowns.get(id) || 0) - Date.now()) / 1000))

@@ -102,6 +102,16 @@ Les cartes de choix affichent le nom WhatsApp de chaque joueur, tel qu'il l'a d�
 
 Les cartes affichent le nom de **profil** du joueur, pas le nom enregistré dans ton répertoire : ils peuvent différer.
 
+### File de rendu et mode dégradé 🚦
+Toutes les images passent par une **file d'attente** (`src/cards/renderGate.js`) : **2 rendus à la fois** (`RENDER_CONCURRENCY`), les autres attendent leur tour, ce qui évite les pics de mémoire quand plusieurs groupes jouent.
+Si le moteur d'images est **en panne** (3 échecs d'affilée), **trop lent** (rendu de plus de 20 s) ou **surchargé** (plus de 24 images en attente), le bot bascule **tout seul en cartes texte** (cartes privées comprises : elles partent en texte au lieu d'échouer) et **prévient les administrateurs** (`ADMIN_NUMBERS`, message privé). Toutes les 60 s, il retente une image d'essai : dès qu'elle réussit, les cartes en image reviennent et les administrateurs en sont informés. Une même alerte n'est envoyée qu'une fois toutes les 5 minutes. Sans `ADMIN_NUMBERS`, l'alerte reste dans les logs.
+
+### Anti-spam des commandes d'image ⏳
+`/loup top`, `/loup stats` et `/loup etat` ont un **délai par joueur et par groupe** (60 s, 30 s et 15 s ; réglable avec `COOLDOWN_TOP`, `COOLDOWN_STATS`, `COOLDOWN_ETAT`, `0` = sans limite). Une demande trop rapide reçoit **un seul** message d'attente, puis le bot se tait jusqu'à la fin du délai. Les autres joueurs ne sont pas bloqués. `/loup top` ne mentionne plus personne.
+
+### Journal des parties 🗂️
+En plus des totaux (`players`), chaque partie terminée écrit **une ligne par joueur** dans `player_games` (rôle, victoire, survie, type et nuit de la mort, maire) et **les votes du village** dans `vote_log` (qui a voté contre qui, avec les rôles de chacun). Rien n'est jamais remis à zéro : une semaine, une saison ou un mois ne sont que des **fenêtres de dates** sur ces lignes (classements par période, titres, rivalités, duels). Le journal des votes est inclus dans la sauvegarde des parties en cours. Il commence au jour du déploiement : les parties antérieures n'ont que leurs totaux.
+
 ### Équité : ce que l'hébergeur du bot peut voir
 
 - **Les numéros sont mélangés différemment pour chaque joueur** : voir qu'un joueur répond « 3 » ne dit rien sans avoir vu sa carte.
@@ -207,7 +217,7 @@ Toutes les mentions de joueurs sont de vraies mentions WhatsApp (@).
 ## Réglages
 
 Dans `.env` : `PREFIX`, `ROLE_DELIVERY`, `ROLE_SELF_DESTRUCT`, `WIPE_DM_CHAT`, `VOYANTE_REVEAL_NAME`
-(annoncer aussi le nom du joueur sondé), `REVEAL_ROLES` (révéler le rôle des morts), `DEAD_SILENCE` (supprimer les messages des morts), `WOLF_GROUP` (`keep`, `leave` ou `off`), `MIN_PLAYERS`, `MAYOR`, `NECROMANCER`, `MENTALIST`, `COMPOSITION_RANDOM` (true/false), `ROLE_ROTATION` (0 à 1), `DATA_DIR`, `RESUME_GAMES`, `RESUME_MAX_MINUTES`, `INFO_DELIVERY` (`photo` ou `text`).
+(annoncer aussi le nom du joueur sondé), `REVEAL_ROLES` (révéler le rôle des morts), `DEAD_SILENCE` (supprimer les messages des morts), `WOLF_GROUP` (`keep`, `leave` ou `off`), `MIN_PLAYERS`, `MAYOR`, `NECROMANCER`, `MENTALIST`, `COMPOSITION_RANDOM` (true/false), `ROLE_ROTATION` (0 à 1), `DATA_DIR`, `RESUME_GAMES`, `RESUME_MAX_MINUTES`, `INFO_DELIVERY` (`photo` ou `text`), `ADMIN_NUMBERS`, `RENDER_*` (file et mode dégradé), `COOLDOWN_TOP` / `COOLDOWN_STATS` / `COOLDOWN_ETAT`.
 Les durées (débat, vote, étapes de nuit…) sont dans `src/config.js`.
 
 Le bot Imposteur et ce bot utilisent chacun leur propre commande (`/imposteur …` et `/loup …`) : ils peuvent cohabiter, mais un bot = une session WhatsApp (un numéro).
@@ -227,8 +237,9 @@ src/
 ├── random.js          source d'aléa unique (crypto, tirages sans biais, sacs sans remise)
 ├── whatsapp/          socket.js (socket courant) • connection.js (QR, reconnexion)
 │                      messaging.js (say, sendText, sendCard…) • group.js (admin, verrouillage, dissolution)
+│                      admins.js (alertes aux administrateurs)
 ├── cards/             render.js (SVG→JPEG) • names.js (noms/emojis) • assets.js • fonts.js • roleCard.js
-│                      draw.js (dessin bas niveau) • kit.js (design system) • render.js (cartes privées)
+│                      renderGate.js (file de rendu, mode dégradé) • draw.js (dessin bas niveau) • kit.js (design system) • render.js (cartes privées)
 │                      infoCards.js (règles, rôles, composition) • endCards.js (récap des rôles, podium)
 ├── game/              roles.js (rôles + composition) • players.js • timers.js • prompts.js
 │                      flow.js (lancement, distribution, boucle) • night.js • day.js • mayor.js • resume.js

@@ -1,11 +1,13 @@
 // 🐺 LOUP-GAROU — point d’entrée : vérifie les ressources puis lance la connexion WhatsApp
-import { ROLE_DELIVERY, INFO_DELIVERY } from './config.js'
+import { ROLE_DELIVERY, INFO_DELIVERY, RENDER_RECOVER_SECONDS } from './config.js'
 import { ROLES, ROLE_ORDER } from './game/roles.js'
 import { loadNameAssets, loadEmoji } from './cards/assets.js'
 import { bigCard, listCard } from './cards/render.js'
 import { rulesCard, rolesCard, compositionCard } from './cards/infoCards.js'
 import { start } from './whatsapp/connection.js'
 import { stopHeartbeat } from './health.js'
+import { setRenderAlert } from './cards/renderGate.js'
+import { notifyAdmins } from './whatsapp/admins.js'
 
 // Arrêt demandé (docker stop, déploiement…) : les parties en cours sont sauvegardées à chaque début de nuit/jour
 // et reprises automatiquement au prochain démarrage.
@@ -19,6 +21,13 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
 
 process.on('unhandledRejection', (e) => console.error('unhandledRejection :', e))
 process.on('uncaughtException', (e) => console.error('uncaughtException :', e))
+
+// Moteur d’images en difficulté : le bot passe seul en cartes texte et prévient les admins (ADMIN_NUMBERS) ; retour auto à l’image
+setRenderAlert((ev) =>
+  ev.degraded
+    ? notifyAdmins(`⚠️ *Loup-Garou* : le moteur d’images est en difficulté (${ev.reason}).\nLe bot envoie ses cartes en *texte* en attendant. Nouvel essai d’image dans ${RENDER_RECOVER_SECONDS} s.`, { key: 'render-down' })
+    : notifyAdmins(`✅ *Loup-Garou* : le moteur d’images est rétabli (panne de ${Math.round(ev.downMs / 1000)} s). Les cartes en image sont de retour.`, { key: 'render-up' })
+)
 
 loadNameAssets()
 try {

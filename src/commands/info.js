@@ -36,12 +36,16 @@ const sendRoles = async ({ chat }) => {
   if (ok) await sendInfoCard(chat, () => compositionCard(), '', { caption: '📊 *Composition selon le nombre de joueurs*' })
 }
 
+// Nom lisible d’une entrée du classement (sans mention : /top ne doit notifier personne)
+const displayName = (e) => (e.name || '').trim() || `Joueur ${num(e.jid).slice(-4)}`
+
 const showTop = async ({ chat }) => {
   const sorted = topOf(chat, 10, { includeZero: true })
   if (!sorted.length) return say(chat, 'Aucune partie jouée pour l’instant. Lancez-en une ! 🐺')
   const medals = ['🥇', '🥈', '🥉']
-  const text = `🏆 *Classement du Loup-Garou*\n\n${sorted.map((e, i) => `${medals[i] || '▫️'} ${tag(e.jid)} — ${e.wins} victoire(s) / ${e.played} partie(s)`).join('\n')}\n\n📈 *${P}loup stats* : tes statistiques`
-  await sendInfoCard(chat, () => podiumCard({ entries: sorted }), text, { caption: '🏆 *Classement du groupe*', mentions: sorted.map((e) => e.jid) })
+  const text = `🏆 *Classement du Loup-Garou*\n\n${sorted.map((e, i) => `${medals[i] || '▫️'} ${displayName(e)} — ${e.wins} victoire(s) / ${e.played} partie(s)`).join('\n')}\n\n📈 *${P}loup stats* : tes statistiques`
+  // Aucune mention : l’image et le texte de repli n’alertent pas tout le groupe
+  await sendInfoCard(chat, () => podiumCard({ entries: sorted }), text, { caption: '🏆 *Classement du groupe*' })
 }
 
 // Statistiques d’un joueur : le sien, ou celui qu’on mentionne (« /loup stats @x »), en carte image

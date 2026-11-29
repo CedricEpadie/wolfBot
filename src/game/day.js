@@ -97,6 +97,11 @@ export const day = async (g) => {
   visionTimers.forEach(clearTimeout)
   if (!alive(g)) return
 
+  // Journal des votes (dernier vote de chacun) : sert aux statistiques de fin de partie (rivalités, titres…).
+  // Un seul vote du village par nuit : on remplace tout enregistrement de la même nuit (reprise après redémarrage).
+  g.voteLog = (g.voteLog || []).filter((v) => v.night !== g.nightNo)
+  for (const [voter, target] of g.votes) g.voteLog.push({ night: g.nightNo, voter, target })
+
   await say(g.key, tell('voteClosed'))
   await sleep(2500)
   if (!alive(g)) return

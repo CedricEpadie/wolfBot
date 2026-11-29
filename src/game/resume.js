@@ -28,6 +28,11 @@ const restore = (s) => {
     lastProtected: byNum(s.lastProtected),
     mayor: byNum(s.mayor),
     deadNoticed: s.deadNoticed,
+    voteLog: (s.voteLog || []).flatMap((v) => {
+      const voter = byNum(v.voter)
+      const target = byNum(v.target)
+      return voter && target ? [{ night: v.night, voter, target }] : []
+    }),
     deadGroup: s.deadGroup && { jid: s.deadGroup.jid, added: new Set(s.deadGroup.added.map(byNum).filter(Boolean)), necroIn: false },
     wolfGroup: s.wolfGroup && { jid: s.wolfGroup.jid, present: s.wolfGroup.present, removed: new Set(s.wolfGroup.removed.map(byNum).filter(Boolean)) },
   }

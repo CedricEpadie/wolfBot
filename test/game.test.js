@@ -98,6 +98,16 @@ test('une partie de 10 joueurs va jusqu’au bout, avec l’ordre de nuit classi
   assert.equal(db.prepare('SELECT COUNT(*) c FROM saved_games').get().c, 0)
   assert.equal(db.prepare('SELECT SUM(played) s FROM players').get().s, N)
 
+  // ── journal des événements : une ligne par joueur, et les votes du village (au moins un jour a eu lieu)
+  const gameId = db.prepare('SELECT id FROM game_history').get().id
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM player_games WHERE game_id = ?').get(gameId).c, N, 'une ligne par joueur')
+  assert.equal(db.prepare('SELECT COUNT(DISTINCT num) c FROM player_games WHERE game_id = ?').get(gameId).c, N)
+  assert.ok(db.prepare('SELECT COUNT(*) c FROM player_games WHERE game_id = ? AND won = 1').get(gameId).c >= 1, 'au moins un vainqueur')
+  const votes = db.prepare('SELECT * FROM vote_log WHERE game_id = ?').all(gameId)
+  assert.ok(votes.length >= 1, 'les votes du village sont enregistrés')
+  assert.ok(votes.every((v) => v.voter !== v.target && v.voter_role && v.target_role), 'on ne vote jamais pour soi, rôles renseignés')
+  assert.equal(new Set(votes.map((v) => `${v.night}:${v.voter}`)).size, votes.length, 'un seul vote par joueur et par nuit')
+
   // ── ORDRE DE LA NUIT : Garde → Voyante → Loups → Sorcière, identique chaque nuit
   const texts = groupEvents.filter((e) => e.text).map((e) => e.text)
   const order = ['garde', 'voyante', 'loups', 'sorciere']

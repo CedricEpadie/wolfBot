@@ -36,6 +36,24 @@ const MIGRATIONS = [
      id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, num TEXT NOT NULL, role TEXT NOT NULL, given_at INTEGER NOT NULL
    );
    CREATE INDEX idx_role_history ON role_history (chat, num, id);`,
+  // 3 : journal des parties (une ligne par joueur et par partie) et des votes du village.
+  // Socle des classements par période (semaine, saison…), des titres, des rivalités et des duels : rien n’est jamais remis à zéro,
+  // une « semaine » ou une « saison » n’est qu’une fenêtre de dates sur ces lignes.
+  `CREATE TABLE player_games (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, game_id INTEGER NOT NULL, chat TEXT NOT NULL, num TEXT NOT NULL,
+     ended_at INTEGER NOT NULL, role TEXT NOT NULL, won INTEGER NOT NULL, survived INTEGER NOT NULL,
+     mayor INTEGER NOT NULL DEFAULT 0, death_kind TEXT, death_night INTEGER,
+     nights INTEGER NOT NULL, players INTEGER NOT NULL
+   );
+   CREATE INDEX idx_pg_chat_time ON player_games (chat, ended_at);
+   CREATE INDEX idx_pg_player ON player_games (chat, num, ended_at);
+   CREATE INDEX idx_pg_game ON player_games (game_id);
+   CREATE TABLE vote_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, game_id INTEGER NOT NULL, chat TEXT NOT NULL, ended_at INTEGER NOT NULL,
+     night INTEGER NOT NULL, voter TEXT NOT NULL, target TEXT NOT NULL, voter_role TEXT, target_role TEXT
+   );
+   CREATE INDEX idx_votes_chat_time ON vote_log (chat, ended_at);
+   CREATE INDEX idx_votes_game ON vote_log (game_id);`,
 ]
 
 let db = null

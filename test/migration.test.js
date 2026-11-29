@@ -24,7 +24,8 @@ test('migration d’une base v1 : données conservées, nouvelles tables créée
 
   const { getDb } = await import('../src/persistence/db.js')
   const db = getDb()
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3)
   assert.equal(db.prepare('SELECT wins FROM players').get().wins, 3, 'données existantes conservées')
   assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name = 'role_history'").get(), 'table role_history créée')
+  for (const t of ['player_games', 'vote_log']) assert.ok(db.prepare('SELECT name FROM sqlite_master WHERE name = ?').get(t), `table ${t} créée`)
 })
