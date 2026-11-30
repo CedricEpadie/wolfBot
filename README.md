@@ -134,6 +134,13 @@ En plus des totaux (`players`), chaque partie terminée écrit **une ligne par j
 - **`/loup groupe`** : parties, joueurs, taux de victoire des loups, jour et heure où vous jouez le plus, rôle le plus gagnant (10 parties minimum), style dominant, et la **tendance** du mois en cours face au mois précédent.
 - Les données de **votes** (`vote_log`) et de **messages** commencent au jour du déploiement : les surnoms, titres « Détective », rivalités et le bluff se construisent avec les parties à venir.
 
+### Revanche, paris des spectateurs, rivalités et retours 🔁
+- **`/loup revanche`** : rouvre une salle avec **les mêmes joueurs** de la dernière partie (ceux qui sont encore dans le groupe), départ automatique après `REVANCHE_LOBBY_SECONDS` (45 s) ou `/loup go` du lanceur (celui qui a tapé la commande). Les cartes sont **redistribuées et le bot ne retombe jamais sur exactement les mêmes loups** (jusqu'à 12 tirages). Réservé aux joueurs de la dernière partie, dans les `REVANCHE_MAX_MINUTES` (120) qui suivent. La composition est gardée en base, donc la revanche survit à un redémarrage. **`/loup quitter`** sort de la salle d'attente (le lanceur passe la main au suivant ; salle fermée s'il ne reste personne).
+- **Paris des spectateurs** : une fois les cartes distribuées, les membres qui **ne jouent pas** (les morts aussi n'y ont pas droit) désignent un loup avec **`/loup parier @joueur`**, en public comme un vote par mention ; la **confirmation arrive en privé** pour ne pas encombrer le groupe. Un seul pari par spectateur, modifiable, sur un joueur encore en vie, **jusqu'à la fin du premier vote du village**. Un pari est juste si le joueur désigné est un loup. En fin de partie : « 🔮 Paris des spectateurs — 3 paris : 2 ont deviné un loup : @a, @b » (seuls les gagnants sont mentionnés).
+- **`/loup voyants`** : classement des voyants de la **semaine** (`voyants global` : depuis le début) : bons paris, puis taux de réussite. Sans mention. Les paris sont en reprise après redémarrage.
+- **Rivalités et duos** (mis en scène au lancement, après la distribution, **sans jamais citer un rôle**) : *rivalité* = chacun a voté au moins 3 fois contre l'autre ; *acharnement* = au moins 5 votes à sens unique (l'autre ≤ 1) ; *duo complice* = au moins 4 parties ensemble dont 3 victoires communes (≥ 60 %). Au plus une tension et un duo par partie, et une même paire n'est pas remise en scène avant 3 jours (`STAGING_COOLDOWN_DAYS`). Seuils réglables dans `.env`.
+- **Bonus de retour** : un joueur dont la dernière partie date de plus de `RETURN_DAYS` (14) jours reçoit « Content de te revoir @x ! Ça faisait 20 jours. Ta série de semaines repart ici (ton record : 4 semaines d'affilée) » (4 lignes au plus). Les joueurs jamais vus dans le journal (avant la mise à jour) ne sont pas concernés : on ne sait pas depuis quand ils sont partis.
+
 ### Équité : ce que l'hébergeur du bot peut voir
 
 - **Les numéros sont mélangés différemment pour chaque joueur** : voir qu'un joueur répond « 3 » ne dit rien sans avoir vu sa carte.
@@ -233,6 +240,8 @@ Toutes les mentions de joueurs sont de vraies mentions WhatsApp (@).
 | `/loup prestige` | passer prestige à partir du niveau 20 (`prestige oui` pour confirmer) |
 | `/loup versus @x [@y]` | duel entre deux joueurs (toi contre @x, ou @x contre @y ; `semaine` pour la semaine en cours) |
 | `/loup records` | panthéon du groupe et hall des prestiges |
+| `/loup revanche` | relance avec les mêmes joueurs, cartes redistribuées, d'autres loups (`/loup quitter` pour se retirer de la salle) |
+| `/loup parier @x` | spectateur : désigne un loup (jusqu'à la fin du 1ᵉʳ vote) ; `/loup voyants` : classement des voyants |
 | `/loup groupe` | portrait du groupe : parties, taux des loups, jour favori, tendance |
 | `/loup ouvrir` | rouvrir le groupe (hors partie) |
 | `/loup aide` | liste des commandes |
@@ -243,7 +252,7 @@ Toutes les mentions de joueurs sont de vraies mentions WhatsApp (@).
 ## Réglages
 
 Dans `.env` : `PREFIX`, `ROLE_DELIVERY`, `ROLE_SELF_DESTRUCT`, `WIPE_DM_CHAT`, `VOYANTE_REVEAL_NAME`
-(annoncer aussi le nom du joueur sondé), `REVEAL_ROLES` (révéler le rôle des morts), `DEAD_SILENCE` (supprimer les messages des morts), `WOLF_GROUP` (`keep`, `leave` ou `off`), `MIN_PLAYERS`, `MAYOR`, `NECROMANCER`, `MENTALIST`, `COMPOSITION_RANDOM` (true/false), `ROLE_ROTATION` (0 à 1), `DATA_DIR`, `RESUME_GAMES`, `RESUME_MAX_MINUTES`, `INFO_DELIVERY` (`photo` ou `text`), `ADMIN_NUMBERS`, `RENDER_*` (file et mode dégradé), `TIMEZONE`, `WEEKLY_ANNOUNCE_HOUR`, `MVP_MIN_GAMES`, `ROLE_TOP_MIN_GAMES_WEEK` / `_GLOBAL`, `LEVEL_BASE_XP`, `LEVEL_STEP_GROWTH`, `PRESTIGE_LEVEL`, `STYLE_MIN_GAMES`, `STYLE_WINDOW_GAMES`, `COOLDOWN_VERSUS` / `_RECORDS` / `_GROUPE`, `COOLDOWN_TOP` / `COOLDOWN_STATS` / `COOLDOWN_ETAT`.
+(annoncer aussi le nom du joueur sondé), `REVEAL_ROLES` (révéler le rôle des morts), `DEAD_SILENCE` (supprimer les messages des morts), `WOLF_GROUP` (`keep`, `leave` ou `off`), `MIN_PLAYERS`, `MAYOR`, `NECROMANCER`, `MENTALIST`, `COMPOSITION_RANDOM` (true/false), `ROLE_ROTATION` (0 à 1), `DATA_DIR`, `RESUME_GAMES`, `RESUME_MAX_MINUTES`, `INFO_DELIVERY` (`photo` ou `text`), `ADMIN_NUMBERS`, `RENDER_*` (file et mode dégradé), `TIMEZONE`, `WEEKLY_ANNOUNCE_HOUR`, `MVP_MIN_GAMES`, `ROLE_TOP_MIN_GAMES_WEEK` / `_GLOBAL`, `LEVEL_BASE_XP`, `LEVEL_STEP_GROWTH`, `PRESTIGE_LEVEL`, `STYLE_MIN_GAMES`, `STYLE_WINDOW_GAMES`, `COOLDOWN_VERSUS` / `_RECORDS` / `_GROUPE` / `_VOYANTS`, `REVANCHE_MAX_MINUTES`, `REVANCHE_LOBBY_SECONDS`, `RETURN_DAYS`, `RIVALRY_MIN_VOTES`, `OBSESSION_MIN_VOTES`, `DUO_MIN_GAMES` / `_WINS` / `_RATE`, `STAGING_COOLDOWN_DAYS`, `COOLDOWN_TOP` / `COOLDOWN_STATS` / `COOLDOWN_ETAT`.
 Les durées (débat, vote, étapes de nuit…) sont dans `src/config.js`.
 
 Le bot Imposteur et ce bot utilisent chacun leur propre commande (`/imposteur …` et `/loup …`) : ils peuvent cohabiter, mais un bot = une session WhatsApp (un numéro).
@@ -265,6 +274,7 @@ src/
 │                      messaging.js (say, sendText, sendCard…) • group.js (admin, verrouillage, dissolution)
 │                      admins.js (alertes aux administrateurs)
 │   ├── periods.js (semaines, mois, fuseau) • progress.js (XP, niveaux, prestige) • weekly.js (annonce du MVP)
+│   ├── staging.js (phrases : rivalités, duos, retours) • game/social.js (ouverture et clôture : mise en scène, paris, revanche) • persistence/social.js
 │   ├── style.js (catalogue des surnoms) • titles.js (titres) • persistence/insights.js (analyses : styles, rivaux, duel, records, groupe)
 ├── cards/             render.js (SVG→JPEG) • names.js (noms/emojis) • assets.js • fonts.js • roleCard.js
 │                      renderGate.js (file de rendu, mode dégradé) • draw.js (dessin bas niveau) • kit.js (design system) • render.js (cartes privées)

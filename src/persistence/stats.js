@@ -52,6 +52,7 @@ export const recordGame = (g, winner, { endedAt = Date.now() } = {}) =>
     const gameId = Number(
       d.prepare('INSERT INTO game_history (chat, ended_at, winner, players, nights) VALUES (?, ?, ?, ?, ?)').run(g.key, endedAt, winner, g.players.length, nights).lastInsertRowid
     )
+    g.gameId = gameId // identifiant de la partie en base (paris des spectateurs, journal)
     const putGame = d.prepare(
       `INSERT INTO player_games (game_id, chat, num, ended_at, role, won, survived, mayor, death_kind, death_night, nights, players, xp, messages)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`

@@ -106,6 +106,7 @@ export const CMD_COOLDOWNS = {
   versus: seconds('COOLDOWN_VERSUS', 30),
   records: seconds('COOLDOWN_RECORDS', 60),
   groupe: seconds('COOLDOWN_GROUPE', 60),
+  voyants: seconds('COOLDOWN_VOYANTS', 60),
 }
 
 // ───────── Semaines, XP et niveaux ─────────
@@ -133,3 +134,19 @@ export const PRESTIGE_LEVEL = Math.max(2, Math.floor(Number(process.env.PRESTIGE
 // Le style est calculé sur les STYLE_WINDOW_GAMES dernières parties d'un joueur, à partir de STYLE_MIN_GAMES parties.
 export const STYLE_WINDOW_GAMES = Math.max(3, Math.floor(Number(process.env.STYLE_WINDOW_GAMES)) || 10)
 export const STYLE_MIN_GAMES = Math.max(2, Math.floor(Number(process.env.STYLE_MIN_GAMES)) || 4)
+
+// ───────── Revanche, paris des spectateurs, rivalités et retours ─────────
+// /loup revanche : relance avec les mêmes joueurs si la dernière partie date de moins de REVANCHE_MAX_MINUTES
+export const REVANCHE_MAX_MINUTES = Math.max(1, Number(process.env.REVANCHE_MAX_MINUTES) || 120)
+export const REVANCHE_LOBBY_SECONDS = Math.max(5, Number(process.env.REVANCHE_LOBBY_SECONDS) || 45)
+// Un joueur absent depuis plus de RETURN_DAYS jours est accueilli à son retour
+export const RETURN_DAYS = Math.max(1, Number(process.env.RETURN_DAYS) || 14)
+// Rivalité : chacun a voté au moins RIVALRY_MIN_VOTES fois contre l'autre • acharnement : OBSESSION_MIN_VOTES votes à sens unique (l'autre ≤ 1)
+export const RIVALRY_MIN_VOTES = Math.max(2, Math.floor(Number(process.env.RIVALRY_MIN_VOTES)) || 3)
+export const OBSESSION_MIN_VOTES = Math.max(3, Math.floor(Number(process.env.OBSESSION_MIN_VOTES)) || 5)
+// Duo complice : au moins DUO_MIN_GAMES parties ensemble, dont DUO_MIN_WINS victoires communes (≥ DUO_MIN_RATE des parties)
+export const DUO_MIN_GAMES = Math.max(2, Math.floor(Number(process.env.DUO_MIN_GAMES)) || 4)
+export const DUO_MIN_WINS = Math.max(2, Math.floor(Number(process.env.DUO_MIN_WINS)) || 3)
+export const DUO_MIN_RATE = Math.min(1, Math.max(0.1, Number(process.env.DUO_MIN_RATE) || 0.6))
+// Un même duo ou une même rivalité n'est pas mis en scène deux fois en moins de STAGING_COOLDOWN_DAYS jours
+export const STAGING_COOLDOWN_DAYS = Math.max(0, Number(process.env.STAGING_COOLDOWN_DAYS ?? 3))

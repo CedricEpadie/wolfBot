@@ -28,6 +28,9 @@ const restore = (s) => {
     lastProtected: byNum(s.lastProtected),
     mayor: byNum(s.mayor),
     deadNoticed: s.deadNoticed,
+    bets: s.bets,
+    betsOpen: s.betsOpen,
+    avoidWolves: new Set(s.avoidWolves || []),
     voteLog: (s.voteLog || []).flatMap((v) => {
       const voter = byNum(v.voter)
       const target = byNum(v.target)

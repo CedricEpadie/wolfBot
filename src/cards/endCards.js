@@ -115,7 +115,7 @@ const BLOCK = [
 ]
 
 // entries : résultat de topOf() (déjà triés) • gained : Set des jids ayant gagné la partie qui vient de se terminer
-export const podiumCard = ({ entries, gained = new Set(), title = 'CLASSEMENT', subtitle = 'Les meilleurs chasseurs de loups' }) => {
+export const podiumCard = ({ entries, gained = new Set(), title = 'CLASSEMENT', subtitle = 'Les meilleurs chasseurs de loups', unit = { one: 'victoire', many: 'victoires', played: 'parties' } }) => {
   const dup = dupCounter(entries)
   const asPlayer = (e) => ({ name: e.name, num: e.jid.split('@')[0].split(':')[0] })
   const top3 = entries.filter((e) => e.wins > 0).slice(0, 3) // le podium est réservé à ceux qui ont gagné…
@@ -136,8 +136,8 @@ export const podiumCard = ({ entries, gained = new Set(), title = 'CLASSEMENT', 
     body += nameSvg(segs, b.x - nameW / 2, topY - 20, 31, '#ffffff')
     body += panel(b.x - 120, topY, 240, b.h, { fill: b.color, opacity: 1, rx: 20 })
     body += txt(b.x, topY + 84, 74, '#14181f', `${e.wins}`, { bold: true })
-    body += txt(b.x, topY + 120, 26, '#14181f', e.wins > 1 ? 'victoires' : 'victoire', { bold: true })
-    if (b.h >= 190) body += txt(b.x, topY + 156, 24, '#2a2f3a', `${e.played} parties`)
+    body += txt(b.x, topY + 120, 26, '#14181f', e.wins > 1 ? unit.many : unit.one, { bold: true })
+    if (b.h >= 190) body += txt(b.x, topY + 156, 24, '#2a2f3a', `${e.played} ${unit.played}`)
     if (gained.has(e.jid)) body += txt(b.x + 108, topY + 38, 30, '#0b6b34', '+1', { bold: true, anchor: 'end' })
   })
   if (top3.length) body += divider(base + 18)
@@ -148,7 +148,7 @@ export const podiumCard = ({ entries, gained = new Set(), title = 'CLASSEMENT', 
     if (i % 2 === 0) body += panel(40, y - 38, W - 80, rowH - 4, { opacity: 0.045, rx: 14 })
     body += txt(66, y, 30, GOLD, `${i + top3.length + 1}.`, { bold: true, anchor: 'start' })
     body += nameSvg(segs, 140, y, 30, '#ffffff')
-    body += txt(W - 66, y, 26, MUTED, `${e.wins} victoire${e.wins > 1 ? 's' : ''} / ${e.played}`, { anchor: 'end' })
+    body += txt(W - 66, y, 26, MUTED, `${e.wins} ${e.wins > 1 ? unit.many : unit.one} / ${e.played}`, { anchor: 'end' })
     if (gained.has(e.jid)) body += txt(W - 360, y, 28, '#3ddc84', '+1', { bold: true, anchor: 'end' })
   })
   body += txt(W / 2, H - 42, 25, MUTED, `${P}loup stats : tes statistiques • ${P}loup : rejouer`)

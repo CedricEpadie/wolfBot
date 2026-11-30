@@ -11,9 +11,10 @@ import { games } from '../state.js'
 import { abort } from './lifecycle.js'
 import { createWolfGroup, setWolfGroupLocked } from './wolfGroup.js'
 import { gameCompositionCard } from '../cards/infoCards.js'
-import { assignRoles } from './assignment.js'
+import { assignRolesAvoiding } from './assignment.js'
 import { recentRoles, recordRoles } from '../persistence/roleHistory.js'
 import { saveGame } from '../persistence/saves.js'
+import { openingExtras } from './social.js'
 import { night } from './night.js'
 import { day } from './day.js'
 
@@ -66,7 +67,9 @@ const distribute = async (g) => {
   g.phase = 'roles'
   const total = g.players.length
   const roles = composition(total) // composition tirée au sort (variantes) : voir roles.js
-  const assigned = assignRoles(g.players, roles, recentRoles(g.key, g.players)) // tirage pondéré par les dernières parties
+  const history = recentRoles(g.key, g.players)
+  // tirage pondéré par les dernières parties ; en revanche, jamais exactement les mêmes loups que la partie précédente
+  const assigned = assignRolesAvoiding(g.players, roles, history, g.avoidWolves)
   g.players.forEach((p) => (p.role = assigned.get(p)))
   recordRoles(g)
   g.prompts = new Map()
@@ -110,6 +113,8 @@ const distribute = async (g) => {
       (MAYOR ? '👑 Un maire sera élu au matin du jour 1.\n' : '') +
       `🌙 La première nuit tombe dans *${READ_SECONDS} s*…`
   await sendInfoCard(g.key, () => gameCompositionCard(roles), compoMsg, { caption: compoMsg })
+  await openingExtras(g) // rivalités et duos mis en scène, joueurs de retour, ouverture des paris
+  if (!alive(g)) return
   await waitStep(g, READ_SECONDS, { marks: [10, 5], tick: (m) => say(g.key, `⏳ La nuit tombe dans *${m} s*…`) })
 }
 

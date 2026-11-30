@@ -11,6 +11,7 @@ import { endWolfGroup } from './wolfGroup.js'
 import { endDeadGroup } from './deadGroup.js'
 import { recordGame, weeklyTop } from '../persistence/stats.js'
 import { refreshStyles } from '../persistence/insights.js'
+import { closingExtras } from './social.js'
 import { STYLE_BY_ID } from '../style.js'
 import { weekLabel, weekWindow } from '../periods.js'
 import { recapCard, podiumCard } from '../cards/endCards.js'
@@ -39,7 +40,7 @@ export const finish = async (g, winner) => {
 
   const winners = g.players.filter((p) => didWin(p.role, winner))
   const title = tell(winner === 'village' ? 'winVillage' : winner === 'loups' ? 'winWolves' : 'winDraw')
-  const outro = `🏆 *${P}loup top* : classement • 📈 *${P}loup stats* : tes statistiques • Rejouer : *${P}loup*`
+  const outro = `🏆 *${P}loup top* : classement • 📈 *${P}loup stats* : tes statistiques • Rejouer : *${P}loup* • 🔁 Même équipe : *${P}loup revanche*`
 
   // Texte de repli (INFO_DELIVERY=text ou image impossible) : le récap des rôles en liste
   const recap = g.players
@@ -88,6 +89,7 @@ export const finish = async (g, winner) => {
   } catch (e) {
     console.warn('[loup-garou] surnoms non mis à jour :', e.message)
   }
+  await closingExtras(g) // résultat des paris des spectateurs, composition gardée pour /loup revanche
   await Promise.all([endWolfGroup(g), endDeadGroup(g)])
 }
 

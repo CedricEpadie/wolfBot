@@ -101,6 +101,7 @@ export const day = async (g) => {
   // Un seul vote du village par nuit : on remplace tout enregistrement de la même nuit (reprise après redémarrage).
   g.voteLog = (g.voteLog || []).filter((v) => v.night !== g.nightNo)
   for (const [voter, target] of g.votes) g.voteLog.push({ night: g.nightNo, voter, target })
+  g.betsOpen = false // les paris des spectateurs ferment à la fin du premier vote du village
 
   await say(g.key, tell('voteClosed'))
   await sleep(2500)

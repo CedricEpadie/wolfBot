@@ -14,6 +14,19 @@ const MEMORY = [0.75, 0.5, 0.3, 0.15]
 export const roleWeight = (history, role, rotation = ROLE_ROTATION) =>
   history.reduce((w, r, i) => (r === role ? w * (1 - rotation * (MEMORY[i] ?? 0)) : w), 1)
 
+// Comme assignRoles, mais sans retomber sur exactement les mêmes loups qu’une partie précédente (revanche) :
+// avoidWolves = Set des numéros des loups précédents. Retire au sort jusqu’à `tries` fois ; si c’est impossible, garde le dernier tirage.
+export const assignRolesAvoiding = (players, roles, history, avoidWolves, tries = 12, rotation = ROLE_ROTATION) => {
+  let assigned = assignRoles(players, roles, history, rotation)
+  if (!avoidWolves?.size) return assigned
+  const same = (m) => {
+    const wolves = [...m].filter(([, r]) => r === 'loup').map(([p]) => p.num)
+    return wolves.length === avoidWolves.size && wolves.every((n) => avoidWolves.has(n))
+  }
+  for (let t = 0; t < tries && same(assigned); t++) assigned = assignRoles(players, roles, history, rotation)
+  return assigned
+}
+
 // roles : liste des cartes • history : Map(joueur → rôles récents). Retourne Map(joueur → rôle).
 export const assignRoles = (players, roles, history = new Map(), rotation = ROLE_ROTATION) => {
   const left = [...players]

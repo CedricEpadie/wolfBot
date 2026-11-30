@@ -55,6 +55,7 @@ test('une partie de 10 joueurs va jusqu’au bout, avec l’ordre de nuit classi
   const t0 = Date.now()
   const voted = new Set()
   let roles = null
+  let bet = false // un spectateur (le joueur n° 50, qui ne joue pas) parie dès l’ouverture des paris
   while (Date.now() - t0 < 100000) {
     const g = games.get(GROUP)
     if (!g) {
@@ -62,6 +63,10 @@ test('une partie de 10 joueurs va jusqu’au bout, avec l’ordre de nuit classi
       break
     }
     if (!roles && g.players.every((p) => p.role)) roles = g.players.map((p) => p.role)
+    if (!bet && g.bets && g.betsOpen) {
+      bet = true
+      await onMessage(groupMsg(GROUP, 50, '/loup parier', [g.players[0].jid]))
+    }
     for (const [p, pr] of [...(g.prompts || [])]) await onMessage(dmMsg(idx(p), pr.kind === 'witch' ? 'rien' : '1'))
     if (g.hunterPick && !g.hunterPick.asked) {
       g.hunterPick.asked = true
@@ -91,6 +96,13 @@ test('une partie de 10 joueurs va jusqu’au bout, avec l’ordre de nuit classi
   assert.ok(groupEvents.some((e) => (e.text || e.caption || '').includes('FIN DE PARTIE')), 'récap de fin annoncé')
   assert.ok(groupEvents.some((e) => e.image && (e.caption || '').includes('FIN DE PARTIE')), 'récap de fin en image')
   assert.ok(groupEvents.some((e) => e.image && (e.caption || '').includes('Classement de la semaine')), 'podium de fin de partie = classement de la semaine')
+
+  // ── vie sociale : paris des spectateurs ouverts puis réglés, composition gardée pour la revanche
+  assert.ok(bet, 'les paris se sont ouverts')
+  assert.ok(groupEvents.some((e) => (e.text || '').includes('*Spectateurs*')), 'ouverture des paris annoncée')
+  assert.ok(groupEvents.some((e) => (e.text || '').includes('Paris des spectateurs')), 'résultat des paris annoncé')
+  assert.equal(getDb().prepare('SELECT COUNT(*) c FROM spectator_bets').get().c, 1, 'le pari du spectateur est enregistré')
+  assert.equal(getDb().prepare('SELECT COUNT(*) c FROM last_roster WHERE chat = ?').get(GROUP).c, 1, 'composition gardée pour /loup revanche')
 
   // ── persistance : statistiques, historique des rôles, plus de sauvegarde en cours
   const db = getDb()

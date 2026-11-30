@@ -70,6 +70,15 @@ const MIGRATIONS = [
   `ALTER TABLE player_games ADD COLUMN messages INTEGER;
    ALTER TABLE players ADD COLUMN style TEXT;
    ALTER TABLE players ADD COLUMN style_at INTEGER;`,
+  // 6 : paris des spectateurs, dernière composition du groupe (revanche), mises en scène déjà faites (rivalités, duos).
+  `CREATE TABLE spectator_bets (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, game_id INTEGER NOT NULL, chat TEXT NOT NULL, num TEXT NOT NULL, jid TEXT NOT NULL,
+     name TEXT NOT NULL DEFAULT '', target TEXT NOT NULL, target_role TEXT, correct INTEGER NOT NULL, ended_at INTEGER NOT NULL
+   );
+   CREATE INDEX idx_bets_chat_time ON spectator_bets (chat, ended_at);
+   CREATE TABLE last_roster (chat TEXT PRIMARY KEY, at INTEGER NOT NULL, starter TEXT, players TEXT NOT NULL, wolves TEXT NOT NULL);
+   CREATE TABLE staging_log (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, kind TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, at INTEGER NOT NULL);
+   CREATE INDEX idx_staging ON staging_log (chat, kind, a, b, at);`,
 ]
 
 let db = null

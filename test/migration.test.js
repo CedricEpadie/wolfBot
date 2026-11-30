@@ -24,7 +24,7 @@ test('migration d’une base v1 : données conservées, nouvelles tables créée
 
   const { getDb } = await import('../src/persistence/db.js')
   const db = getDb()
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 6)
   assert.equal(db.prepare('SELECT wins FROM players').get().wins, 3, 'données existantes conservées')
   assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name = 'role_history'").get(), 'table role_history créée')
   // Migration 4 : XP reconstituée depuis les totaux (5 parties, 3 victoires : 5×20 + 3×25 = 175)

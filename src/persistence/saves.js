@@ -15,6 +15,9 @@ const serialize = (g, resumeAt) => ({
   lastProtected: g.lastProtected?.num ?? null,
   mayor: g.mayor?.num ?? null,
   deadNoticed: !!g.deadNoticed,
+  bets: g.bets || [],
+  betsOpen: !!g.betsOpen,
+  avoidWolves: [...(g.avoidWolves || [])],
   voteLog: (g.voteLog || []).map((v) => ({ night: v.night, voter: v.voter.num, target: v.target.num })),
   players: g.players.map((p) => ({
     num: p.num,
