@@ -22,10 +22,12 @@ for (const cmd of COMMANDS) for (const name of cmd.names) BY_NAME.set(name, cmd)
 
 // Anti-spam : certaines commandes (images) ont un délai par joueur et par groupe (CMD_COOLDOWNS).
 // Retourne true si la commande est refusée. Le message d’attente n’est envoyé qu’une fois par délai (pas de spam de réponses).
-const throttled = async (cmd, { chat, me }) => {
+const throttled = async (cmd, ctx) => {
+  const { chat, me } = ctx
   const seconds = CMD_COOLDOWNS[cmd.names[0]]
   if (!seconds) return false
-  const key = `cmd:${cmd.names[0]}:${chat}:${num(me.jid)}`
+  // Chaque variante (« top », « top global », « top loup »…) a son propre délai : on peut enchaîner deux classements différents
+  const key = `cmd:${cmd.names[0]}:${chat}:${num(me.jid)}:${cmd.scope?.(ctx) ?? ''}`
   if (!onCooldown(key, seconds)) return false
   if (!onCooldown(`${key}:notice`, seconds)) {
     await say(chat, `⏳ ${tag(me.jid)} : doucement ! Patiente encore *${cooldownLeft(key)} s* avant de refaire *${P}loup ${cmd.names[0]}*.`, [me.jid])

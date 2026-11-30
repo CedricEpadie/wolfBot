@@ -115,7 +115,7 @@ const BLOCK = [
 ]
 
 // entries : résultat de topOf() (déjà triés) • gained : Set des jids ayant gagné la partie qui vient de se terminer
-export const podiumCard = ({ entries, gained = new Set() }) => {
+export const podiumCard = ({ entries, gained = new Set(), title = 'CLASSEMENT', subtitle = 'Les meilleurs chasseurs de loups' }) => {
   const dup = dupCounter(entries)
   const asPlayer = (e) => ({ name: e.name, num: e.jid.split('@')[0].split(':')[0] })
   const top3 = entries.filter((e) => e.wins > 0).slice(0, 3) // le podium est réservé à ceux qui ont gagné…
@@ -125,7 +125,7 @@ export const podiumCard = ({ entries, gained = new Set() }) => {
   const rowH = 58
   const H = listTop + rest.length * rowH + 98
 
-  let body = header({ icon: emojiImg('🏆', 50, 40, 100), title: 'CLASSEMENT', subtitle: 'Les meilleurs chasseurs de loups', color: GOLD })
+  let body = header({ icon: emojiImg('🏆', 50, 40, 100), title, subtitle, color: GOLD })
 
   top3.forEach((e, i) => {
     const b = BLOCK[i]

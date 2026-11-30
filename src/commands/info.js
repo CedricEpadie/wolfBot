@@ -1,9 +1,11 @@
 // ℹ️ Commandes d’information : role, roles, regles, aide, etat, vivants, top
-import { P, INFO_DELIVERY } from '../config.js'
+import { P, INFO_DELIVERY, PRESTIGE_LEVEL, ROLE_TOP_MIN_GAMES_GLOBAL, ROLE_TOP_MIN_GAMES_WEEK } from '../config.js'
 import { say, sendCard, sendInfoCard } from '../whatsapp/messaging.js'
-import { num, onCooldown, tag } from '../utils.js'
+import { norm, num, onCooldown, tag } from '../utils.js'
 import { games } from '../state.js'
-import { rankOf, statsOf, topOf } from '../persistence/stats.js'
+import { passPrestige, periodStatsOf, rankOf, roleTop, statsOf, topOf, weeklyRankOf, weeklyTop } from '../persistence/stats.js'
+import { levelOf, prestigeMark, xpToReach } from '../progress.js'
+import { weekLabel, weekWindow } from '../periods.js'
 import { recentRoles } from '../persistence/roleHistory.js'
 import { rulesCard, rolesCard, compositionCard } from '../cards/infoCards.js'
 import { podiumCard } from '../cards/endCards.js'
@@ -39,37 +41,94 @@ const sendRoles = async ({ chat }) => {
 // Nom lisible d’une entrée du classement (sans mention : /top ne doit notifier personne)
 const displayName = (e) => (e.name || '').trim() || `Joueur ${num(e.jid).slice(-4)}`
 
-const showTop = async ({ chat }) => {
-  const sorted = topOf(chat, 10, { includeZero: true })
-  if (!sorted.length) return say(chat, 'Aucune partie jouée pour l’instant. Lancez-en une ! 🐺')
-  const medals = ['🥇', '🥈', '🥉']
-  const text = `🏆 *Classement du Loup-Garou*\n\n${sorted.map((e, i) => `${medals[i] || '▫️'} ${displayName(e)} — ${e.wins} victoire(s) / ${e.played} partie(s)`).join('\n')}\n\n📈 *${P}loup stats* : tes statistiques`
+// Arguments de /top et /stats : « global » (depuis le début) et, pour /top, « loup » ou « villageois » (classement par camp)
+const parseScope = (args = []) => {
+  const w = args.map((a) => norm(a)).filter(Boolean)
+  const global = w.some((x) => ['global', 'globale', 'total', 'tout'].includes(x))
+  const camp = w.some((x) => /^loups?$/.test(x)) ? 'loup' : w.some((x) => /^villag/.test(x)) ? 'village' : null
+  return { global, camp }
+}
+const MEDALS = ['🥇', '🥈', '🥉']
+
+// /loup top : classement de la SEMAINE • top global : depuis le début • top loup / top villageois : meilleurs par camp (taux de victoire)
+const showTop = async ({ chat, args }) => {
+  const { global, camp } = parseScope(args)
+  const win = global ? null : weekWindow()
+  const label = global ? 'depuis le début' : weekLabel(win)
+  const globalHint = global ? '' : `\n\n📜 *${P}loup top global* : classement depuis le début`
+
+  if (camp) {
+    const minGames = global ? ROLE_TOP_MIN_GAMES_GLOBAL : ROLE_TOP_MIN_GAMES_WEEK
+    const entries = roleTop(chat, camp, { window: win, minGames })
+    const name = camp === 'loup' ? 'loups' : 'villageois'
+    if (!entries.length) return say(chat, `Pas encore de classement des ${name}${global ? '' : ' cette semaine'} : il faut au moins ${minGames} parties dans ce camp.${globalHint}`)
+    const icon = camp === 'loup' ? '🐺' : '🏡'
+    const lines = entries.map((e, i) => `${MEDALS[i] || '▫️'} ${displayName(e)} — ${Math.round((100 * e.wins) / e.played)} % (${e.wins} victoire${e.wins > 1 ? 's' : ''} / ${e.played})`)
+    const head = `${icon} *Meilleurs ${name}* (${label}) — taux de victoire, minimum ${minGames} parties`
+    return sendInfoCard(chat, () => podiumCard({ entries, title: camp === 'loup' ? 'MEILLEURS LOUPS' : 'MEILLEURS VILLAGEOIS', subtitle: `${label} • min. ${minGames} parties` }), `${head}\n\n${lines.join('\n')}${globalHint}`, { caption: head })
+  }
+
+  const sorted = global ? topOf(chat, 10, { includeZero: true }) : weeklyTop(chat, win, 10)
+  if (!sorted.length) {
+    return say(chat, global ? 'Aucune partie jouée pour l’instant. Lancez-en une ! 🐺' : `Personne n’a encore joué cette semaine (${label}). Lancez une partie avec *${P}loup* ! 🐺${globalHint}`)
+  }
+  const head = global ? '🏆 *Classement global du Loup-Garou* (depuis le début)' : `🏆 *Classement de la semaine* (${label})`
+  const text = `${head}\n\n${sorted.map((e, i) => `${MEDALS[i] || '▫️'} ${displayName(e)} — ${e.wins} victoire(s) / ${e.played} partie(s)`).join('\n')}\n\n📈 *${P}loup stats* : tes statistiques${globalHint}`
   // Aucune mention : l’image et le texte de repli n’alertent pas tout le groupe
-  await sendInfoCard(chat, () => podiumCard({ entries: sorted }), text, { caption: '🏆 *Classement du groupe*' })
+  await sendInfoCard(chat, () => podiumCard({ entries: sorted, title: global ? 'CLASSEMENT GLOBAL' : 'CLASSEMENT DE LA SEMAINE', subtitle: global ? 'Depuis le début' : label }), text, { caption: head })
 }
 
-// Statistiques d’un joueur : le sien, ou celui qu’on mentionne (« /loup stats @x »), en carte image
-const showStats = async ({ chat, me, mentioned }) => {
+// Statistiques d’un joueur : le sien ou celui qu’on mentionne (« /loup stats @x »), de la SEMAINE par défaut, « stats global » depuis le début
+const showStats = async ({ chat, me, mentioned, args }) => {
+  const { global } = parseScope(args)
   const target = mentioned[0]
   const ids = target ? new Set([num(target)]) : me.ids
-  const e = statsOf(chat, ids)
+  const total = statsOf(chat, ids)
   const who = target || me.jid
-  if (!e) return say(chat, `📈 ${tag(who)} n’a pas encore terminé de partie ici. Lancez-en une avec *${P}loup* !`, [who])
+  if (!total) return say(chat, `📈 ${tag(who)} n’a pas encore terminé de partie ici. Lancez-en une avec *${P}loup* !`, [who])
+  const lv = levelOf(total.xp)
+  const win = weekWindow()
+  const label = global ? 'Depuis le début' : weekLabel(win)
+  const e = global ? total : periodStatsOf(chat, ids, win)
+  if (!e) {
+    return say(chat, `📈 ${tag(who)} n’a pas encore joué cette semaine (${label}).\n⭐ Niveau *${lv.level}*${prestigeMark(total.prestige)}\n📜 *${P}loup stats global* : statistiques depuis le début`, [who])
+  }
+  const rank = global ? rankOf(chat, ids) : weeklyRankOf(chat, ids, win)
   const rate = Math.round((e.wins / e.played) * 100)
   const roles = Object.entries(e.roles)
     .sort((a, b) => b[1] - a[1])
     .map(([r, k]) => `${ROLES[r]?.emoji || '❔'} ×${k}`)
     .join('  ')
   const text =
-    `📈 *Statistiques de ${tag(who)}*\n\n` +
+    `📈 *Statistiques de ${tag(who)}* — ${global ? 'depuis le début' : `semaine du ${label}`}\n\n` +
+    `⭐ Niveau *${lv.level}*${prestigeMark(total.prestige)} (${lv.into} / ${lv.need} XP)${global ? '' : ` • +${e.xpWeek} XP cette semaine`}\n` +
+    (rank ? `🏅 Classement ${global ? 'du groupe' : 'de la semaine'} : n° ${rank.rank} sur ${rank.total}\n` : '') +
     `🎮 Parties : *${e.played}* • 🏆 Victoires : *${e.wins}* (${rate} %)\n` +
     `🐺 Victoires en loup : ${e.winsWolf} • 🏡 en village : ${e.winsVillage}\n` +
-    `🔥 Série en cours : ${e.streak} (record : ${e.bestStreak})\n` +
+    `🔥 Série en cours : ${e.streak} (${global ? 'record' : 'meilleure de la semaine'} : ${e.bestStreak})\n` +
     `🫀 Survivant : ${e.survived} fois • 👑 Maire : ${e.mayor} fois\n` +
-    `🎭 Rôles joués : ${roles}`
+    `🎭 Rôles joués : ${roles}` +
+    (global ? '' : `\n\n📜 *${P}loup stats global* : depuis le début`)
   const probe = { ids, num: [...ids][0] }
   const recent = recentRoles(chat, [probe], 6).get(probe) || []
-  return sendInfoCard(chat, () => statsCard({ entry: e, rank: rankOf(chat, ids), recent }), text, { caption: `📈 *Statistiques de ${tag(who)}*`, mentions: [who] })
+  return sendInfoCard(chat, () => statsCard({ entry: e, rank, recent, level: lv, prestige: total.prestige, period: global ? 'global' : 'week', periodLabel: label }), text, { caption: `📈 *Statistiques de ${tag(who)}*`, mentions: [who] })
+}
+
+// Prestige : à partir du niveau PRESTIGE_LEVEL, retour au niveau 1 avec une étoile de plus (victoires et statistiques conservées)
+const showPrestige = async ({ chat, me, args }) => {
+  const e = statsOf(chat, me.ids)
+  if (!e) return say(chat, `⭐ Tu n’as pas encore terminé de partie ici : le prestige se débloque au niveau ${PRESTIGE_LEVEL}.`)
+  const lv = levelOf(e.xp)
+  if (lv.level < PRESTIGE_LEVEL) {
+    return say(chat, `⭐ *Prestige* : dès le niveau ${PRESTIGE_LEVEL}. Tu es niveau *${lv.level}*${prestigeMark(e.prestige)} — encore *${xpToReach(PRESTIGE_LEVEL) - lv.xp} XP* à gagner.`)
+  }
+  const confirmed = args.map((a) => norm(a)).some((w) => ['oui', 'confirmer', 'confirme', 'ok'].includes(w))
+  if (!confirmed) {
+    return say(chat, `⭐ ${tag(me.jid)}, tu peux passer *prestige* ! Tu repars au niveau 1 avec une étoile de plus (${prestigeMark(e.prestige + 1)}). Tes victoires et tes statistiques sont conservées.\nPour confirmer : *${P}loup prestige oui*`, [me.jid])
+  }
+  const r = passPrestige(chat, me.ids)
+  if (!r) return say(chat, 'Impossible de passer prestige pour le moment.')
+  return say(chat, `🌟 ${tag(me.jid)} passe *PRESTIGE ${r.prestige}* ${prestigeMark(r.prestige)} ! Retour au niveau 1 : l’étoile reste à côté de ton nom. 👏`, [me.jid])
 }
 
 const showState = ({ chat, g }) => {
@@ -98,8 +157,9 @@ export const infoCommands = [
   { names: ['roles'], run: sendRoles },
   { names: ['regles', 'regle', 'rules'], run: ({ chat }) => sendInfoCard(chat, rulesCard, RULES(), { caption: '📖 *Règles du Loup-Garou*' }) },
   { names: ['aide', 'help'], run: ({ chat }) => say(chat, HELP()) },
-  { names: ['top'], groupOnly: true, run: showTop },
-  { names: ['stats', 'stat', 'profil'], groupOnly: true, run: showStats },
+  { names: ['top'], groupOnly: true, run: showTop, scope: ({ args }) => { const { global, camp } = parseScope(args); return `${global ? 'g' : 'w'}${camp || ''}` } },
+  { names: ['stats', 'stat', 'profil'], groupOnly: true, run: showStats, scope: ({ args }) => (parseScope(args).global ? 'g' : 'w') },
+  { names: ['prestige'], groupOnly: true, run: showPrestige },
   { names: ['etat', 'statut'], groupOnly: true, run: showState },
   { names: ['vivants', 'liste'], groupOnly: true, run: showAlive },
 ]

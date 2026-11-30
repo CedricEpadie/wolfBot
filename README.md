@@ -112,6 +112,17 @@ Si le moteur d'images est **en panne** (3 échecs d'affilée), **trop lent** (re
 ### Journal des parties 🗂️
 En plus des totaux (`players`), chaque partie terminée écrit **une ligne par joueur** dans `player_games` (rôle, victoire, survie, type et nuit de la mort, maire) et **les votes du village** dans `vote_log` (qui a voté contre qui, avec les rôles de chacun). Rien n'est jamais remis à zéro : une semaine, une saison ou un mois ne sont que des **fenêtres de dates** sur ces lignes (classements par période, titres, rivalités, duels). Le journal des votes est inclus dans la sauvegarde des parties en cours. Il commence au jour du déploiement : les parties antérieures n'ont que leurs totaux.
 
+### Scores hebdomadaires, XP, niveaux et prestige 📅
+- **Semaine = lundi 00:00 → dimanche 23:59** (fuseau `TIMEZONE`, `Africa/Douala` par défaut ; changements d'heure gérés). Rien n'est supprimé : les classements de la semaine sont une **fenêtre de dates** sur le journal des parties, et les totaux « depuis le début » restent intacts.
+- `/loup top` = classement **de la semaine** • `/loup top global` = **depuis le début** • `/loup top loup` et `/loup top villageois` = meilleurs **par camp** (taux de victoire ; minimum 2 parties dans le camp cette semaine, 5 en global — `ROLE_TOP_MIN_GAMES_WEEK` / `_GLOBAL`). Les variantes se combinent : `/loup top loup global`.
+- `/loup stats [@x]` = statistiques **de la semaine** • `/loup stats global [@x]` = depuis le début. La carte affiche le **niveau**, la barre d'XP, l'étoile de prestige et l'XP gagnée dans la semaine.
+- **MVP de la semaine** : le lundi à `WEEKLY_ANNOUNCE_HOUR` (8 h par défaut), le bot annonce dans chaque groupe où l'on a joué le n° 1 de la semaine écoulée (au moins `MVP_MIN_GAMES` = 2 parties et 1 victoire), en carte podium ; **seul le MVP est mentionné**. Une annonce par groupe et par semaine (table `week_announced`) : elle attend la fin d'une partie en cours et est rattrapée si le bot était éteint (seule la semaine la plus récente).
+- Le classement affiché en **fin de partie** est celui de la semaine.
+- **XP par partie** : participation **20** • victoire **+25** • victoire en loup **+10** en plus • survivant **+5** • maire **+5** (de 20 à 65 XP). Passer du niveau *L* au suivant coûte `60 + 15 × (L − 1)` XP (`LEVEL_BASE_XP`, `LEVEL_STEP_GROWTH`) : niveau 2 à 60 XP, niveau 20 à 3 705 XP. L'XP des joueurs existants a été **reconstituée depuis leurs totaux** à la mise à jour.
+- Fin de partie : le bot annonce « @x passe niveau N » (seuls ces joueurs sont mentionnés) et signale qui peut passer prestige.
+- **Prestige** : dès le niveau `PRESTIGE_LEVEL` (20), `/loup prestige` propose, puis `/loup prestige oui` confirme : retour au niveau 1, une **étoile** de plus (⭐, ⭐2…), victoires et statistiques conservées, date enregistrée (`prestige_log`, pour le futur hall des prestiges).
+- Le délai anti-spam est **propre à chaque variante** : `/loup top` puis `/loup top global` s'enchaînent sans attente.
+
 ### Équité : ce que l'hébergeur du bot peut voir
 
 - **Les numéros sont mélangés différemment pour chaque joueur** : voir qu'un joueur répond « 3 » ne dit rien sans avoir vu sa carte.
@@ -180,7 +191,7 @@ Fichiers : `draw.js` (SVG→JPEG, texte, noms avec emojis) • `kit.js` (design 
 ### Fin de partie en images 🏁
 À la fin d'une partie, le bot envoie deux images dans le même style que les cartes :
 - **Récap des rôles** : bandeau coloré selon le camp vainqueur, puis une ligne par joueur (rôle, survivant ou cause et moment de la mort : dévoré, empoisonné, éliminé par le vote, abattu par le chasseur), avec 👑 pour le maire et 🏆 pour les vainqueurs. Au-delà de 10 joueurs, le récap passe **sur deux colonnes** (≈ 1400 px de haut à 20 joueurs). Les homonymes sont distingués par les 4 derniers chiffres de leur numéro.
-- **Podium du groupe** : les 3 premiers *vainqueurs* sur un podium, puis la liste (jusqu'à 20 joueurs), **y compris ceux qui n'ont pas encore gagné** (ils n'apparaissent jamais sur le podium), et un « +1 » pour ceux qui viennent de gagner. La même image est envoyée par `/loup top`.
+- **Podium du groupe** : les 3 premiers *vainqueurs* sur un podium, puis la liste (jusqu'à 20 joueurs), **y compris ceux qui n'ont pas encore gagné** (ils n'apparaissent jamais sur le podium), et un « +1 » pour ceux qui viennent de gagner. La même image est envoyée par `/loup top` (titre et sous-titre adaptés : semaine, global, camp).
 
 Les cartes sont dans `src/cards/endCards.js` (briques de dessin communes dans `kit.js`). Sans image possible, le récap est envoyé en texte comme avant.
 
@@ -206,8 +217,9 @@ Toutes les mentions de joueurs sont de vraies mentions WhatsApp (@).
 | `/loup vote @x` / `vote 3` | voter par mention ou par **numéro de la liste** affichée (ou simplement mentionner @x pendant le vote) |
 | `/loup vote moi` (ou `/loup moi`) | **voter pour soi-même** à l'élection du maire (se mentionner n'est pas toujours possible sur WhatsApp) |
 | `/loup passer` | passer le débat (lanceur) |
-| `/loup top` | classement des victoires |
-| `/loup stats [@x]` | statistiques d'un joueur (les siennes par défaut) |
+| `/loup top` | classement de la semaine (`top global` : depuis le début ; `top loup` / `top villageois` : par camp) |
+| `/loup stats [@x]` | statistiques de la semaine d'un joueur (les siennes par défaut ; `stats global` : depuis le début) |
+| `/loup prestige` | passer prestige à partir du niveau 20 (`prestige oui` pour confirmer) |
 | `/loup ouvrir` | rouvrir le groupe (hors partie) |
 | `/loup aide` | liste des commandes |
 
@@ -217,7 +229,7 @@ Toutes les mentions de joueurs sont de vraies mentions WhatsApp (@).
 ## Réglages
 
 Dans `.env` : `PREFIX`, `ROLE_DELIVERY`, `ROLE_SELF_DESTRUCT`, `WIPE_DM_CHAT`, `VOYANTE_REVEAL_NAME`
-(annoncer aussi le nom du joueur sondé), `REVEAL_ROLES` (révéler le rôle des morts), `DEAD_SILENCE` (supprimer les messages des morts), `WOLF_GROUP` (`keep`, `leave` ou `off`), `MIN_PLAYERS`, `MAYOR`, `NECROMANCER`, `MENTALIST`, `COMPOSITION_RANDOM` (true/false), `ROLE_ROTATION` (0 à 1), `DATA_DIR`, `RESUME_GAMES`, `RESUME_MAX_MINUTES`, `INFO_DELIVERY` (`photo` ou `text`), `ADMIN_NUMBERS`, `RENDER_*` (file et mode dégradé), `COOLDOWN_TOP` / `COOLDOWN_STATS` / `COOLDOWN_ETAT`.
+(annoncer aussi le nom du joueur sondé), `REVEAL_ROLES` (révéler le rôle des morts), `DEAD_SILENCE` (supprimer les messages des morts), `WOLF_GROUP` (`keep`, `leave` ou `off`), `MIN_PLAYERS`, `MAYOR`, `NECROMANCER`, `MENTALIST`, `COMPOSITION_RANDOM` (true/false), `ROLE_ROTATION` (0 à 1), `DATA_DIR`, `RESUME_GAMES`, `RESUME_MAX_MINUTES`, `INFO_DELIVERY` (`photo` ou `text`), `ADMIN_NUMBERS`, `RENDER_*` (file et mode dégradé), `TIMEZONE`, `WEEKLY_ANNOUNCE_HOUR`, `MVP_MIN_GAMES`, `ROLE_TOP_MIN_GAMES_WEEK` / `_GLOBAL`, `LEVEL_BASE_XP`, `LEVEL_STEP_GROWTH`, `PRESTIGE_LEVEL`, `COOLDOWN_TOP` / `COOLDOWN_STATS` / `COOLDOWN_ETAT`.
 Les durées (débat, vote, étapes de nuit…) sont dans `src/config.js`.
 
 Le bot Imposteur et ce bot utilisent chacun leur propre commande (`/imposteur …` et `/loup …`) : ils peuvent cohabiter, mais un bot = une session WhatsApp (un numéro).
@@ -238,6 +250,7 @@ src/
 ├── whatsapp/          socket.js (socket courant) • connection.js (QR, reconnexion)
 │                      messaging.js (say, sendText, sendCard…) • group.js (admin, verrouillage, dissolution)
 │                      admins.js (alertes aux administrateurs)
+│   ├── periods.js (semaines, fuseau) • progress.js (XP, niveaux, prestige) • weekly.js (annonce du MVP)
 ├── cards/             render.js (SVG→JPEG) • names.js (noms/emojis) • assets.js • fonts.js • roleCard.js
 │                      renderGate.js (file de rendu, mode dégradé) • draw.js (dessin bas niveau) • kit.js (design system) • render.js (cartes privées)
 │                      infoCards.js (règles, rôles, composition) • endCards.js (récap des rôles, podium)

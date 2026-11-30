@@ -1,6 +1,6 @@
 // 🏁 Fin de partie : victoire, statistiques, annulation
 import { P } from '../config.js'
-import { sendInfoCard } from '../whatsapp/messaging.js'
+import { say, sendInfoCard } from '../whatsapp/messaging.js'
 import { lockGroup } from '../whatsapp/group.js'
 import { tag } from '../utils.js'
 import { alive, jidsOf, listOf, living } from './players.js'
@@ -9,7 +9,8 @@ import { games } from '../state.js'
 import { ROLES, didWin } from './roles.js'
 import { endWolfGroup } from './wolfGroup.js'
 import { endDeadGroup } from './deadGroup.js'
-import { recordGame, topOf } from '../persistence/stats.js'
+import { recordGame, weeklyTop } from '../persistence/stats.js'
+import { weekLabel, weekWindow } from '../periods.js'
 import { recapCard, podiumCard } from '../cards/endCards.js'
 import { clearSave } from '../persistence/saves.js'
 import { tell } from './narrator.js'
@@ -32,7 +33,7 @@ export const finish = async (g, winner) => {
   clearSave(g.key)
   if (g.locked) await lockGroup(g, false)
 
-  recordGame(g, winner) // statistiques persistantes (base SQLite)
+  const progress = recordGame(g, winner) // statistiques persistantes (base SQLite) + XP gagnée par chacun
 
   const winners = g.players.filter((p) => didWin(p.role, winner))
   const title = tell(winner === 'village' ? 'winVillage' : winner === 'loups' ? 'winWolves' : 'winDraw')
@@ -47,10 +48,24 @@ export const finish = async (g, winner) => {
 
   await sendInfoCard(g.key, () => recapCard(g, winner), fallback, { caption, mentions: jidsOf(g.players) })
 
-  // Podium du groupe (classement à jour, « +1 » pour les gagnants de cette partie)
-  const top = topOf(g.key, 10, { includeZero: true })
+  // Podium de la semaine (classement à jour, « +1 » pour les gagnants de cette partie)
+  const week = weekWindow()
+  const top = weeklyTop(g.key, week, 10)
   if (top.length) {
-    await sendInfoCard(g.key, () => podiumCard({ entries: top, gained: new Set(winners.map((p) => p.jid)) }), '', { caption: '🏆 *Classement du groupe*' })
+    await sendInfoCard(g.key, () => podiumCard({ entries: top, gained: new Set(winners.map((p) => p.jid)), title: 'CLASSEMENT DE LA SEMAINE', subtitle: weekLabel(week) }), '', {
+      caption: `🏆 *Classement de la semaine* (${weekLabel(week)})`,
+    })
+  }
+
+  // Progression : seuls ceux qui passent un niveau (ou débloquent le prestige) sont mentionnés
+  const ups = progress.filter((x) => x.level > x.levelBefore)
+  const ready = progress.filter((x) => x.readyPrestige)
+  if (ups.length || ready.length) {
+    const lines = [
+      ...ups.map((x) => `⬆️ ${tag(x.jid)} passe *niveau ${x.level}* (+${x.gain} XP)`),
+      ...ready.map((x) => `⭐ ${tag(x.jid)} peut passer *prestige* : *${P}loup prestige*`),
+    ]
+    await say(g.key, lines.join('\n'), [...new Set([...ups, ...ready].map((x) => x.jid))])
   }
   await Promise.all([endWolfGroup(g), endDeadGroup(g)])
 }

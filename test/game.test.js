@@ -90,6 +90,7 @@ test('une partie de 10 joueurs va jusqu’au bout, avec l’ordre de nuit classi
   const groupEvents = io.events.filter((e) => e.to === GROUP)
   assert.ok(groupEvents.some((e) => (e.text || e.caption || '').includes('FIN DE PARTIE')), 'récap de fin annoncé')
   assert.ok(groupEvents.some((e) => e.image && (e.caption || '').includes('FIN DE PARTIE')), 'récap de fin en image')
+  assert.ok(groupEvents.some((e) => e.image && (e.caption || '').includes('Classement de la semaine')), 'podium de fin de partie = classement de la semaine')
 
   // ── persistance : statistiques, historique des rôles, plus de sauvegarde en cours
   const db = getDb()

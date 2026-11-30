@@ -1,5 +1,5 @@
 // 📖 Textes d’aide : règles, rôles, liste des commandes
-import { P, COMPOSITION_RANDOM, MIN_PLAYERS, MAX_PLAYERS, VOYANTE_REVEAL_NAME, MAYOR, NECROMANCER, MENTALIST, NECRO_MIN_PLAYERS, MENTALIST_MIN_PLAYERS } from '../config.js'
+import { P, PRESTIGE_LEVEL, COMPOSITION_RANDOM, MIN_PLAYERS, MAX_PLAYERS, VOYANTE_REVEAL_NAME, MAYOR, NECROMANCER, MENTALIST, NECRO_MIN_PLAYERS, MENTALIST_MIN_PLAYERS } from '../config.js'
 import { ROLES, ROLE_ORDER, compoText } from '../game/roles.js'
 
 export const RULES = () =>
@@ -30,4 +30,5 @@ export const HELP = () =>
   `*${P}loup* — ouvrir une partie\n*${P}loup join* — rejoindre\n*${P}loup go* — lancer (lanceur)\n*${P}loup stop* — annuler (lanceur)\n` +
   `*${P}loup role* — renvoyer ma carte (aussi en privé)\n*${P}loup roles* — rôles et composition\n*${P}loup regles* — règles\n` +
   `*${P}loup etat* — état de la partie\n*${P}loup vivants* — joueurs en vie\n*${P}loup vote @x* / *vote 3* — voter (par mention ou numéro) ; *vote moi* — se choisir (élection du maire)\n` +
-  `*${P}loup passer* — passer le débat (lanceur)\n*${P}loup top* — classement\n*${P}loup stats* — mes statistiques (ou *stats @x*)\n*${P}loup ouvrir* — rouvrir le groupe`
+  `*${P}loup passer* — passer le débat (lanceur)\n*${P}loup top* — classement de la semaine (*top global* : depuis le début, *top loup* / *top villageois* : meilleurs par camp)\n` +
+  `*${P}loup stats* — mes statistiques de la semaine (ou *stats @x*, *stats global* : depuis le début)\n*${P}loup prestige* — passer prestige (dès le niveau ${PRESTIGE_LEVEL})\n*${P}loup ouvrir* — rouvrir le groupe`

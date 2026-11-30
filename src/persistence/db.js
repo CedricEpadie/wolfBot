@@ -54,6 +54,18 @@ const MIGRATIONS = [
    );
    CREATE INDEX idx_votes_chat_time ON vote_log (chat, ended_at);
    CREATE INDEX idx_votes_game ON vote_log (game_id);`,
+  // 4 : XP, niveaux et prestige, XP par partie, annonces hebdomadaires déjà faites.
+  // L'XP des joueurs existants est reconstituée depuis leurs totaux (mêmes valeurs que XP dans config.js : 20 / 25 / +10 loup / 5 / 5).
+  `ALTER TABLE players ADD COLUMN xp INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE players ADD COLUMN prestige INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE players ADD COLUMN prestige_at INTEGER;
+   UPDATE players SET xp = played * 20 + wins * 25 + wins_wolf * 10 + survived * 5 + mayor * 5;
+   ALTER TABLE player_games ADD COLUMN xp INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE prestige_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, num TEXT NOT NULL, prestige INTEGER NOT NULL, at INTEGER NOT NULL
+   );
+   CREATE INDEX idx_prestige_chat ON prestige_log (chat, at);
+   CREATE TABLE week_announced (chat TEXT NOT NULL, week_start INTEGER NOT NULL, PRIMARY KEY (chat, week_start));`,
 ]
 
 let db = null

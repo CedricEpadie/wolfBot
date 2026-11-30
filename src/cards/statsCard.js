@@ -1,7 +1,7 @@
 // 📈 Carte de statistiques d’un joueur (commande « /loup stats »)
 import { P } from '../config.js'
 import { ROLES, ROLE_ORDER } from '../game/roles.js'
-import { displaySegments, fitSegments } from './names.js'
+import { displaySegments, fitSegments, textW } from './names.js'
 import { txt, toJpeg, nameSvg } from './draw.js'
 import { W, MUTED, GOLD, HEADER_BOTTOM, svgPage, emojiImg, roleImg, panel, divider } from './kit.js'
 
@@ -17,8 +17,27 @@ const tile = (x, y, w, h, value, label, color) =>
 const mini = (x, y, w, icon, label, value) =>
   panel(x, y, w, 92, { opacity: 0.06, rx: 18 }) + emojiImg(icon, x + 18, y + 22, 48) + txt(x + 82, y + 38, 24, MUTED, label, { anchor: 'start' }) + txt(x + 82, y + 76, 36, '#ffffff', `${value}`, { bold: true, anchor: 'start' })
 
-// entry : résultat de statsOf() • rank : { rank, total } ou null • recent : derniers rôles reçus (le plus récent d’abord)
-export const statsCard = ({ entry: e, rank = null, recent = [] }) => {
+// Bandeau « NIVEAU n » : barre d’XP, étoile(s) de prestige, XP de la semaine (xpWeek null = pas de ligne)
+const levelBand = (y, lv, prestige, xpWeek) => {
+  const h = xpWeek == null ? 112 : 146
+  const title = `NIVEAU ${lv.level}`
+  const tw = textW(title, 36) * 1.12
+  let svg = panel(48, y, 804, h, { fill: GOLD, opacity: 0.1, stroke: GOLD, rx: 20 })
+  svg += txt(72, y + 50, 36, GOLD, title, { bold: true, anchor: 'start' })
+  if (prestige > 0) {
+    svg += emojiImg('⭐', 72 + tw + 16, y + 14, 44)
+    if (prestige > 1) svg += txt(72 + tw + 66, y + 50, 30, GOLD, `×${prestige}`, { bold: true, anchor: 'start' })
+  }
+  svg += txt(828, y + 48, 26, MUTED, `${lv.into} / ${lv.need} XP`, { anchor: 'end' })
+  svg += panel(72, y + 70, 756, 22, { opacity: 0.1, rx: 11 })
+  if (lv.into > 0) svg += panel(72, y + 70, Math.max(22, (756 * lv.into) / lv.need), 22, { fill: GOLD, opacity: 1, rx: 11 })
+  if (xpWeek != null) svg += txt(72, y + 128, 26, MUTED, `+${xpWeek} XP gagnée${xpWeek > 1 ? 's' : ''} cette semaine`, { anchor: 'start' })
+  return { svg, h }
+}
+
+// entry : résultat de statsOf() (global) ou periodStatsOf() (semaine) • rank : { rank, total } ou null • recent : derniers rôles reçus
+// level : levelOf(xp) • prestige : nombre de prestiges • period : 'week' | 'global' • periodLabel : « 23 nov. – 29 nov. » ou « Depuis le début »
+export const statsCard = ({ entry: e, rank = null, recent = [], level = null, prestige = 0, period = 'global', periodLabel = '' }) => {
   const favorite = Object.entries(e.roles).sort((a, b) => b[1] - a[1])[0]?.[0] || 'villageois'
   const rate = pct(e.wins, e.played)
   const wolfGames = e.roles.loup || 0
@@ -27,11 +46,20 @@ export const statsCard = ({ entry: e, rank = null, recent = [] }) => {
 
   let body = roleImg(favorite, 48, 36, 108)
   body += nameSvg(fitSegments(displaySegments(who, false), 46, 650), 186, 92, 46, '#ffffff')
-  body += txt(186, 140, 26, MUTED, rank ? `Classement du groupe : n° ${rank.rank} sur ${rank.total}` : 'Statistiques du joueur', { anchor: 'start' })
+  const sub = periodLabel || 'Statistiques du joueur'
+  body += txt(186, 140, 26, MUTED, rank ? `${sub} • n° ${rank.rank} sur ${rank.total}` : sub, { anchor: 'start' })
   body += divider(HEADER_BOTTOM)
 
-  // Parties / victoires / taux
   let y = HEADER_BOTTOM + 30
+
+  // Niveau et XP
+  if (level) {
+    const band = levelBand(y, level, prestige, period === 'week' ? e.xpWeek ?? 0 : null)
+    body += band.svg
+    y += band.h + 24
+  }
+
+  // Parties / victoires / taux
   const tw = 252
   body += tile(48, y, tw, 150, e.played, 'parties', BLUE) + tile(48 + tw + 24, y, tw, 150, e.wins, e.wins > 1 ? 'victoires' : 'victoire', GREEN) + tile(48 + 2 * (tw + 24), y, tw, 150, `${rate} %`, 'de victoires', GOLD)
   y += 150 + 30
@@ -53,7 +81,7 @@ export const statsCard = ({ entry: e, rank = null, recent = [] }) => {
   y += 128 + 24
 
   // Séries, survie, mairie
-  body += mini(48, y, 392, '🔥', 'Série en cours', e.streak) + mini(460, y, 392, '⭐', 'Record de série', e.bestStreak)
+  body += mini(48, y, 392, '🔥', 'Série en cours', e.streak) + mini(460, y, 392, '⭐', period === 'week' ? 'Meilleure série' : 'Record de série', e.bestStreak)
   y += 92 + 16
   body += mini(48, y, 392, '💚', 'Survivant', `${e.survived} fois`) + mini(460, y, 392, '👑', 'Maire', `${e.mayor} fois`)
   y += 92 + 40

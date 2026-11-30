@@ -104,3 +104,24 @@ export const CMD_COOLDOWNS = {
   stats: seconds('COOLDOWN_STATS', 30),
   etat: seconds('COOLDOWN_ETAT', 15),
 }
+
+// ───────── Semaines, XP et niveaux ─────────
+// Les classements sont HEBDOMADAIRES : la semaine va du lundi 00:00 au dimanche 23:59 (fuseau TIMEZONE). Rien n’est remis à zéro
+// dans la base : une semaine n’est qu’une fenêtre de dates sur le journal des parties (voir persistence/stats.js).
+export const TIMEZONE = process.env.TIMEZONE || 'Africa/Douala'
+// Heure (0-23, fuseau TIMEZONE) à laquelle le bot annonce le MVP de la semaine écoulée, le lundi
+export const WEEKLY_ANNOUNCE_HOUR = Math.min(23, Math.max(0, Math.floor(Number(process.env.WEEKLY_ANNOUNCE_HOUR ?? 8)) || 0))
+// Parties minimum dans la semaine pour pouvoir être MVP
+export const MVP_MIN_GAMES = Math.max(1, Math.floor(Number(process.env.MVP_MIN_GAMES)) || 2)
+// Parties minimum dans un camp (loup / village) pour figurer dans /loup top loup et /loup top villageois
+export const ROLE_TOP_MIN_GAMES_WEEK = Math.max(1, Math.floor(Number(process.env.ROLE_TOP_MIN_GAMES_WEEK)) || 2)
+export const ROLE_TOP_MIN_GAMES_GLOBAL = Math.max(1, Math.floor(Number(process.env.ROLE_TOP_MIN_GAMES_GLOBAL)) || 5)
+
+// XP gagnée à chaque partie terminée : participation + victoire (+ bonus loup, plus difficile) + survie + mandat de maire.
+// Les valeurs par défaut sont reprises dans la migration 4 de db.js (XP des joueurs existants calculée depuis leurs totaux).
+export const XP = { game: 20, win: 25, wolfWin: 10, survive: 5, mayor: 5 }
+// Courbe des niveaux : passer du niveau L au suivant coûte LEVEL_BASE_XP + LEVEL_STEP_GROWTH × (L − 1) XP
+export const LEVEL_BASE_XP = Math.max(1, Math.floor(Number(process.env.LEVEL_BASE_XP)) || 60)
+export const LEVEL_STEP_GROWTH = Math.max(0, Math.floor(Number(process.env.LEVEL_STEP_GROWTH ?? 15)) || 0)
+// Niveau à partir duquel on peut « passer prestige » (retour au niveau 1, étoile en plus)
+export const PRESTIGE_LEVEL = Math.max(2, Math.floor(Number(process.env.PRESTIGE_LEVEL)) || 20)

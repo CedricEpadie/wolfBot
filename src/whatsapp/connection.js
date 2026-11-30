@@ -6,10 +6,11 @@ import pino from 'pino'
 import qrcode from 'qrcode-terminal'
 import { AUTH_DIR, PAIRING_NUMBER, P, ROLE_DELIVERY, WOLF_GROUP } from '../config.js'
 import { num } from '../utils.js'
-import { setSock } from './socket.js'
+import { setSock, setConnected } from './socket.js'
 import { cleanupOrphans } from '../game/wolfGroup.js'
 import { startHeartbeat, stopHeartbeat } from '../health.js'
 import { resumeGames } from '../game/resume.js'
+import { startWeekly } from '../weekly.js'
 import { onMessage } from '../handlers/messages.js'
 
 // ───────── Connexion WhatsApp ─────────
@@ -68,6 +69,8 @@ export const start = async () => {
     if (connection === 'open') {
       pairingRequested = false
       startHeartbeat() // signal de vie pour le HEALTHCHECK Docker
+      setConnected(true)
+      startWeekly() // annonce du MVP de la semaine (rattrape une annonce manquée pendant une coupure)
       console.log(`✅ Bot connecté (${num(current.user?.id)}). Préfixe : ${P} • Cartes : ${ROLE_DELIVERY} • Groupe des loups : ${WOLF_GROUP}`)
       // D’abord reprendre les parties sauvegardées, puis dissoudre les groupes de loups orphelins (ceux des parties reprises sont conservés)
       resumeGames()
@@ -78,6 +81,7 @@ export const start = async () => {
 
     if (connection === 'close') {
       pairingRequested = false
+      setConnected(false)
       stopHeartbeat()
       const code = lastDisconnect?.error?.output?.statusCode
       if (code === DisconnectReason.loggedOut) {

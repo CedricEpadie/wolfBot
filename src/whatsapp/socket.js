@@ -5,3 +5,8 @@ export let sock = null
 export const setSock = (s) => {
   sock = s
 }
+// Vrai tant que le bot est connecté à WhatsApp (les tâches planifiées n’envoient rien hors connexion)
+export let connected = false
+export const setConnected = (v) => {
+  connected = !!v
+}

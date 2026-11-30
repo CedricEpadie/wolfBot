@@ -65,11 +65,19 @@ test('podium : avec gagnants, sans gagnant, un seul joueur', async () => {
   await check(await end.podiumCard({ entries: [e(1, 'Aïcha 🌸', 12, 20), e(2, 'Brice', 9, 18), e(3, 'Carine', 7, 21), e(4, 'David', 0, 6)], gained: new Set([mkPlayer(2).jid]) }), 'podium complet')
   await check(await end.podiumCard({ entries: [e(4, 'David', 0, 6), e(5, 'Esther', 0, 2)] }), 'sans gagnant', 1200)
   await check(await end.podiumCard({ entries: [e(1, 'Seul', 3, 3)] }), 'un seul', 1400)
+  await check(await end.podiumCard({ entries: [e(1, 'Aïcha 🌸', 4, 5), e(2, 'Brice', 2, 5), e(3, 'Carine', 1, 3)], title: 'CLASSEMENT DE LA SEMAINE', subtitle: '30 nov. – 6 déc.' }), 'podium semaine')
+  await check(await end.podiumCard({ entries: [e(1, 'Aïcha 🌸', 3, 4), e(2, 'Brice', 2, 3)], title: 'MEILLEURS VILLAGEOIS', subtitle: '30 nov. – 6 déc. • min. 2 parties' }), 'podium camp')
 })
 
 test('carte de statistiques : joueur expérimenté, nouveau joueur, nom long à emoji', async () => {
   const base = { jid: mkPlayer(1).jid, name: NAMES[5] + ' 🔥', played: 23, wins: 11, winsWolf: 4, winsVillage: 7, survived: 9, mayor: 3, streak: 2, bestStreak: 5, roles: { loup: 7, villageois: 6, sorciere: 3, voyante: 2, garde: 2, chasseur: 1, necromancien: 1, mentaliste: 1 } }
   await check(await stats.statsCard({ entry: base, rank: { rank: 2, total: 14 }, recent: ['loup', 'sorciere', 'villageois', 'garde', 'loup', 'voyante'] }), 'stats complet')
+  // niveau, XP, prestige et période (phase 2)
+  const { levelOf } = await import('../src/progress.js')
+  const recent = ['loup', 'sorciere', 'villageois']
+  await check(await stats.statsCard({ entry: { ...base, xpWeek: 140 }, rank: { rank: 1, total: 5 }, recent, level: levelOf(1480), prestige: 2, period: 'week', periodLabel: '30 nov. – 6 déc.' }), 'stats semaine, prestige 2')
+  await check(await stats.statsCard({ entry: { ...base, xpWeek: 1 }, rank: { rank: 5, total: 5 }, recent, level: levelOf(0), prestige: 1, period: 'week', periodLabel: '30 nov. – 6 déc.' }), 'stats semaine, niveau 1, prestige 1')
+  await check(await stats.statsCard({ entry: base, rank: { rank: 2, total: 14 }, recent, level: levelOf(3704), prestige: 0, period: 'global', periodLabel: 'Depuis le début' }), 'stats global, niveau 19')
   await check(await stats.statsCard({ entry: { ...base, name: '', played: 1, wins: 0, winsWolf: 0, winsVillage: 0, survived: 0, mayor: 0, streak: 0, bestStreak: 0, roles: { villageois: 1 } }, rank: null, recent: [] }), 'stats nouveau', 1400)
 })
 
