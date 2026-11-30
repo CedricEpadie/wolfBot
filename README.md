@@ -123,6 +123,17 @@ En plus des totaux (`players`), chaque partie terminée écrit **une ligne par j
 - **Prestige** : dès le niveau `PRESTIGE_LEVEL` (20), `/loup prestige` propose, puis `/loup prestige oui` confirme : retour au niveau 1, une **étoile** de plus (⭐, ⭐2…), victoires et statistiques conservées, date enregistrée (`prestige_log`, pour le futur hall des prestiges).
 - Le délai anti-spam est **propre à chaque variante** : `/loup top` puis `/loup top global` s'enchaînent sans attente.
 
+### Surnoms, titres, duels, records et portrait du groupe 🏷️
+- **Surnom (style de jeu)** : dès **4 parties** (`STYLE_MIN_GAMES`), chaque joueur reçoit un surnom calculé sur ses **10 dernières parties** (`STYLE_WINDOW_GAMES`). **14 styles** + un par défaut, définis un par un dans `src/style.js` avec leur règle chiffrée : 🗣️ Le Bavard et 🤐 Le Silencieux (messages écrits pendant les débats, **comparés à la médiane du groupe**), 🕵️ Le Fin Limier et 🙈 Le Naïf (précision des votes), 🎭 Le Comédien et 🐺 Le Loup Maladroit (victoires en loup), 🛡️ Le Survivant, 💀 Le Martyr (éliminé dès le 1ᵉʳ jour), 👑 Le Politicien (maire), 🐑 La Tête de Turc (votes reçus en étant innocent), 🏆 L'Invincible, 🌀 Le Poissard, 🦎 Le Caméléon, et 🎲 Le Joueur Régulier si rien n'est marqué. Le style au score le plus fort gagne ; pour éviter qu'il oscille, on ne change que si l'ancien ne s'applique plus ou si le nouveau est **25 % plus marqué**.
+- **Annonce** en fin de partie : « @x reçoit le surnom 🛡️ *Le Survivant* — en vie à la fin 4 fois sur 4 » ou « @x : « Le Bavard » devient 🤐 *Le Silencieux* — 4 messages par partie (médiane du groupe : 14) », avec une phrase d'humour. Au plus 4 lignes par partie ; seuls les joueurs concernés sont mentionnés.
+- **Messages comptés** : les messages texte (hors commandes) d'un joueur **en vie** pendant le débat, le vote, l'élection du maire et la succession. Les parties d'avant ce comptage ont « messages = inconnu » (jamais « zéro ») et sont ignorées pour Bavard/Silencieux.
+- **Titres** (`src/titles.js`) : 🎖️ Menteur né (5 victoires en loup), Détective (5 loups démasqués : votes d'un villageois contre un loup bien éliminé par ce vote), Increvable (15 parties survécues), Élu du peuple (5 mandats de maire), Sur une lancée (5 victoires d'affilée), Vétéran (30 parties), Légende (un prestige). La carte `/loup stats` montre le surnom, les titres (+N s'il y en a beaucoup) et le **prochain titre le plus proche** (ex. « Détective 3/5 »).
+- **`/loup stats`** indique aussi, **sans mention**, ta **bête noire** (qui a le plus voté contre toi, dont combien « à tort »), ta **cible favorite** et le **loup que tu as le plus démasqué** (minimum 2 votes).
+- **`/loup versus @x`** : toi contre @x ; **`/loup versus @x @y`** : deux autres joueurs ; `semaine` pour la semaine en cours (sinon depuis le début). Carte de duel : niveau, parties, victoires, taux, victoires par camp, série (la meilleure valeur est surlignée), **face-à-face** (parties communes, qui gagne quand l'autre perd, qui accuse l'autre) et une **ligne de compatibilité des styles** avec les chiffres (« 🗣️ Le Bavard (19 msg/partie) contre 🤐 Le Silencieux (3 msg/partie) : le choc des méthodes »).
+- **`/loup records`** (panthéon) : plus longue série, plus gros score (le plus de victoires en une semaine), **plus grand bluff** (un loup dont le camp a gagné, avec le plus de votes contre lui), plus haut niveau, plus longue et plus grosse partie, et le **hall des prestiges** (étoile et date).
+- **`/loup groupe`** : parties, joueurs, taux de victoire des loups, jour et heure où vous jouez le plus, rôle le plus gagnant (10 parties minimum), style dominant, et la **tendance** du mois en cours face au mois précédent.
+- Les données de **votes** (`vote_log`) et de **messages** commencent au jour du déploiement : les surnoms, titres « Détective », rivalités et le bluff se construisent avec les parties à venir.
+
 ### Équité : ce que l'hébergeur du bot peut voir
 
 - **Les numéros sont mélangés différemment pour chaque joueur** : voir qu'un joueur répond « 3 » ne dit rien sans avoir vu sa carte.
@@ -220,6 +231,9 @@ Toutes les mentions de joueurs sont de vraies mentions WhatsApp (@).
 | `/loup top` | classement de la semaine (`top global` : depuis le début ; `top loup` / `top villageois` : par camp) |
 | `/loup stats [@x]` | statistiques de la semaine d'un joueur (les siennes par défaut ; `stats global` : depuis le début) |
 | `/loup prestige` | passer prestige à partir du niveau 20 (`prestige oui` pour confirmer) |
+| `/loup versus @x [@y]` | duel entre deux joueurs (toi contre @x, ou @x contre @y ; `semaine` pour la semaine en cours) |
+| `/loup records` | panthéon du groupe et hall des prestiges |
+| `/loup groupe` | portrait du groupe : parties, taux des loups, jour favori, tendance |
 | `/loup ouvrir` | rouvrir le groupe (hors partie) |
 | `/loup aide` | liste des commandes |
 
@@ -229,7 +243,7 @@ Toutes les mentions de joueurs sont de vraies mentions WhatsApp (@).
 ## Réglages
 
 Dans `.env` : `PREFIX`, `ROLE_DELIVERY`, `ROLE_SELF_DESTRUCT`, `WIPE_DM_CHAT`, `VOYANTE_REVEAL_NAME`
-(annoncer aussi le nom du joueur sondé), `REVEAL_ROLES` (révéler le rôle des morts), `DEAD_SILENCE` (supprimer les messages des morts), `WOLF_GROUP` (`keep`, `leave` ou `off`), `MIN_PLAYERS`, `MAYOR`, `NECROMANCER`, `MENTALIST`, `COMPOSITION_RANDOM` (true/false), `ROLE_ROTATION` (0 à 1), `DATA_DIR`, `RESUME_GAMES`, `RESUME_MAX_MINUTES`, `INFO_DELIVERY` (`photo` ou `text`), `ADMIN_NUMBERS`, `RENDER_*` (file et mode dégradé), `TIMEZONE`, `WEEKLY_ANNOUNCE_HOUR`, `MVP_MIN_GAMES`, `ROLE_TOP_MIN_GAMES_WEEK` / `_GLOBAL`, `LEVEL_BASE_XP`, `LEVEL_STEP_GROWTH`, `PRESTIGE_LEVEL`, `COOLDOWN_TOP` / `COOLDOWN_STATS` / `COOLDOWN_ETAT`.
+(annoncer aussi le nom du joueur sondé), `REVEAL_ROLES` (révéler le rôle des morts), `DEAD_SILENCE` (supprimer les messages des morts), `WOLF_GROUP` (`keep`, `leave` ou `off`), `MIN_PLAYERS`, `MAYOR`, `NECROMANCER`, `MENTALIST`, `COMPOSITION_RANDOM` (true/false), `ROLE_ROTATION` (0 à 1), `DATA_DIR`, `RESUME_GAMES`, `RESUME_MAX_MINUTES`, `INFO_DELIVERY` (`photo` ou `text`), `ADMIN_NUMBERS`, `RENDER_*` (file et mode dégradé), `TIMEZONE`, `WEEKLY_ANNOUNCE_HOUR`, `MVP_MIN_GAMES`, `ROLE_TOP_MIN_GAMES_WEEK` / `_GLOBAL`, `LEVEL_BASE_XP`, `LEVEL_STEP_GROWTH`, `PRESTIGE_LEVEL`, `STYLE_MIN_GAMES`, `STYLE_WINDOW_GAMES`, `COOLDOWN_VERSUS` / `_RECORDS` / `_GROUPE`, `COOLDOWN_TOP` / `COOLDOWN_STATS` / `COOLDOWN_ETAT`.
 Les durées (débat, vote, étapes de nuit…) sont dans `src/config.js`.
 
 Le bot Imposteur et ce bot utilisent chacun leur propre commande (`/imposteur …` et `/loup …`) : ils peuvent cohabiter, mais un bot = une session WhatsApp (un numéro).
@@ -250,7 +264,8 @@ src/
 ├── whatsapp/          socket.js (socket courant) • connection.js (QR, reconnexion)
 │                      messaging.js (say, sendText, sendCard…) • group.js (admin, verrouillage, dissolution)
 │                      admins.js (alertes aux administrateurs)
-│   ├── periods.js (semaines, fuseau) • progress.js (XP, niveaux, prestige) • weekly.js (annonce du MVP)
+│   ├── periods.js (semaines, mois, fuseau) • progress.js (XP, niveaux, prestige) • weekly.js (annonce du MVP)
+│   ├── style.js (catalogue des surnoms) • titles.js (titres) • persistence/insights.js (analyses : styles, rivaux, duel, records, groupe)
 ├── cards/             render.js (SVG→JPEG) • names.js (noms/emojis) • assets.js • fonts.js • roleCard.js
 │                      renderGate.js (file de rendu, mode dégradé) • draw.js (dessin bas niveau) • kit.js (design system) • render.js (cartes privées)
 │                      infoCards.js (règles, rôles, composition) • endCards.js (récap des rôles, podium)

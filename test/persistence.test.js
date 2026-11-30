@@ -27,7 +27,7 @@ test('les anciens fichiers JSON sont importés puis renommés', () => {
   for (const f of ['stats', 'games', 'wolf-groups']) {
     assert.ok(!fs.existsSync(path.join(DATA, `${f}.json`)) && fs.existsSync(path.join(DATA, `${f}.json.imported`)))
   }
-  assert.equal(getDb().prepare('PRAGMA user_version').get().user_version, 4)
+  assert.equal(getDb().prepare('PRAGMA user_version').get().user_version, 5)
 })
 
 test('statistiques : cumul, rôles, série, maire, survie', () => {

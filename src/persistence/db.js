@@ -66,6 +66,10 @@ const MIGRATIONS = [
    );
    CREATE INDEX idx_prestige_chat ON prestige_log (chat, at);
    CREATE TABLE week_announced (chat TEXT NOT NULL, week_start INTEGER NOT NULL, PRIMARY KEY (chat, week_start));`,
+  // 5 : surnoms (style de jeu) et messages écrits pendant les débats (NULL = parties d'avant : donnée inconnue, pas « zéro message »).
+  `ALTER TABLE player_games ADD COLUMN messages INTEGER;
+   ALTER TABLE players ADD COLUMN style TEXT;
+   ALTER TABLE players ADD COLUMN style_at INTEGER;`,
 ]
 
 let db = null

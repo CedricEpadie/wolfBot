@@ -19,6 +19,7 @@ const toEntry = (r) => ({
   xp: r.xp ?? 0,
   prestige: r.prestige ?? 0,
   prestigeAt: r.prestige_at ?? null,
+  style: r.style ?? null,
 })
 
 // Un même joueur peut apparaître sous un numéro ou sous un LID : on retrouve sa ligne par l’un de ses identifiants
@@ -35,7 +36,7 @@ export const resolveNum = (chat, ids) => findNum(getDb(), chat, ids)
 // Enregistre une partie terminée (winner : 'village' | 'loups' | 'egalite') — tout ou rien.
 // Écrit les totaux du joueur (table players), la partie (game_history), UNE ligne par joueur (player_games : rôle, victoire,
 // survie, mort, maire, XP gagnée) et les votes du village (vote_log, depuis g.voteLog).
-// Retourne la progression de chaque joueur : [{ jid, name, gain, xp, levelBefore, level, prestige, readyPrestige }].
+// Retourne la progression de chaque joueur : [{ num, jid, name, gain, xp, levelBefore, level, prestige, readyPrestige }].
 export const recordGame = (g, winner, { endedAt = Date.now() } = {}) =>
   transaction((d) => {
     const progress = []
@@ -52,8 +53,8 @@ export const recordGame = (g, winner, { endedAt = Date.now() } = {}) =>
       d.prepare('INSERT INTO game_history (chat, ended_at, winner, players, nights) VALUES (?, ?, ?, ?, ?)').run(g.key, endedAt, winner, g.players.length, nights).lastInsertRowid
     )
     const putGame = d.prepare(
-      `INSERT INTO player_games (game_id, chat, num, ended_at, role, won, survived, mayor, death_kind, death_night, nights, players, xp)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO player_games (game_id, chat, num, ended_at, role, won, survived, mayor, death_kind, death_night, nights, players, xp, messages)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     const addXp = d.prepare('UPDATE players SET xp = xp + ? WHERE chat = ? AND num = ?')
     const nums = new Map() // joueur → numéro sous lequel il est connu dans ce groupe
@@ -82,12 +83,12 @@ export const recordGame = (g, winner, { endedAt = Date.now() } = {}) =>
       })
       for (const id of new Set([num, ...p.ids])) putId.run(g.key, id, num)
       const gain = xpForGame({ won, role: p.role, survived: p.alive, mayor: !!p.wasMayor })
-      putGame.run(gameId, g.key, num, endedAt, p.role, won ? 1 : 0, p.alive ? 1 : 0, p.wasMayor ? 1 : 0, p.death?.kind ?? null, p.death?.no ?? null, nights, g.players.length, gain)
+      putGame.run(gameId, g.key, num, endedAt, p.role, won ? 1 : 0, p.alive ? 1 : 0, p.wasMayor ? 1 : 0, p.death?.kind ?? null, p.death?.no ?? null, nights, g.players.length, gain, p.msgs ?? 0)
       addXp.run(gain, g.key, num)
       const before = old?.xp ?? 0
       const levelBefore = levelOf(before).level
       const level = levelOf(before + gain).level
-      progress.push({ jid: p.jid, name: p.name || old?.name || '', gain, xp: before + gain, levelBefore, level, prestige: old?.prestige ?? 0, readyPrestige: levelBefore < PRESTIGE_LEVEL && level >= PRESTIGE_LEVEL })
+      progress.push({ num, jid: p.jid, name: p.name || old?.name || '', gain, xp: before + gain, levelBefore, level, prestige: old?.prestige ?? 0, readyPrestige: levelBefore < PRESTIGE_LEVEL && level >= PRESTIGE_LEVEL })
     }
     const putVote = d.prepare('INSERT INTO vote_log (game_id, chat, ended_at, night, voter, target, voter_role, target_role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     for (const v of g.voteLog || []) {
@@ -110,6 +111,9 @@ export const topOf = (chat, n = 10, { includeZero = false } = {}) =>
     .map(toEntry)
 
 // Statistiques d’un joueur (ids = ensemble de ses identifiants) ou null
+// Numéro sous lequel un joueur est connu dans ce groupe (null s’il n’a jamais joué) ; ids = ses identifiants (jid, LID…)
+export const numOf = (chat, ids) => findNum(getDb(), chat, ids)
+
 export const statsOf = (chat, ids) => {
   const d = getDb()
   const num = findNum(d, chat, ids)

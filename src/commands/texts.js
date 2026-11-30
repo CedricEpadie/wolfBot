@@ -31,4 +31,4 @@ export const HELP = () =>
   `*${P}loup role* — renvoyer ma carte (aussi en privé)\n*${P}loup roles* — rôles et composition\n*${P}loup regles* — règles\n` +
   `*${P}loup etat* — état de la partie\n*${P}loup vivants* — joueurs en vie\n*${P}loup vote @x* / *vote 3* — voter (par mention ou numéro) ; *vote moi* — se choisir (élection du maire)\n` +
   `*${P}loup passer* — passer le débat (lanceur)\n*${P}loup top* — classement de la semaine (*top global* : depuis le début, *top loup* / *top villageois* : meilleurs par camp)\n` +
-  `*${P}loup stats* — mes statistiques de la semaine (ou *stats @x*, *stats global* : depuis le début)\n*${P}loup prestige* — passer prestige (dès le niveau ${PRESTIGE_LEVEL})\n*${P}loup ouvrir* — rouvrir le groupe`
+  `*${P}loup stats* — mes statistiques de la semaine (ou *stats @x*, *stats global* : depuis le début)\n*${P}loup prestige* — passer prestige (dès le niveau ${PRESTIGE_LEVEL})\n*${P}loup versus @x* — duel avec @x (ou *versus @x @y* ; ajoute *semaine*)\n*${P}loup records* — le panthéon du groupe\n*${P}loup groupe* — le portrait du groupe\n*${P}loup ouvrir* — rouvrir le groupe`

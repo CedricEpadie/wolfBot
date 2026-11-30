@@ -10,6 +10,8 @@ import { ROLES, didWin } from './roles.js'
 import { endWolfGroup } from './wolfGroup.js'
 import { endDeadGroup } from './deadGroup.js'
 import { recordGame, weeklyTop } from '../persistence/stats.js'
+import { refreshStyles } from '../persistence/insights.js'
+import { STYLE_BY_ID } from '../style.js'
 import { weekLabel, weekWindow } from '../periods.js'
 import { recapCard, podiumCard } from '../cards/endCards.js'
 import { clearSave } from '../persistence/saves.js'
@@ -66,6 +68,25 @@ export const finish = async (g, winner) => {
       ...ready.map((x) => `⭐ ${tag(x.jid)} peut passer *prestige* : *${P}loup prestige*`),
     ]
     await say(g.key, lines.join('\n'), [...new Set([...ups, ...ready].map((x) => x.jid))])
+  }
+
+  // Surnoms : annonce les nouveaux surnoms et les changements de style, avec la raison chiffrée (au plus 4 lignes, seuls ces joueurs sont mentionnés).
+  // Protégé : une erreur ici ne doit jamais empêcher la fermeture des groupes de la partie.
+  try {
+    const changes = refreshStyles(g.key, progress.map((x) => x.num))
+    if (changes.length) {
+      const shown = changes.slice(0, 4)
+      const lines = shown.map((c) => {
+        const to = STYLE_BY_ID[c.to]
+        return c.first
+          ? `🏷️ ${tag(c.jid)} reçoit le surnom ${to.emoji} *${to.label}* — ${c.reason}. ${to.joke}`
+          : `🔄 ${tag(c.jid)} : « ${STYLE_BY_ID[c.from]?.label || 'son ancien style'} » devient ${to.emoji} *${to.label}* — ${c.reason}. ${to.joke}`
+      })
+      if (changes.length > shown.length) lines.push(`…et ${changes.length - shown.length} autre(s) surnom(s) : *${P}loup stats* pour découvrir le tien.`)
+      await say(g.key, lines.join('\n'), shown.map((c) => c.jid))
+    }
+  } catch (e) {
+    console.warn('[loup-garou] surnoms non mis à jour :', e.message)
   }
   await Promise.all([endWolfGroup(g), endDeadGroup(g)])
 }

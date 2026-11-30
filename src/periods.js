@@ -61,3 +61,32 @@ export const weekLabel = (w, tz = ZONE) => {
 
 // Heure locale (0-23) d’un instant
 export const hourOf = (ts, tz = ZONE) => parts(ts, tz).hour
+
+// Jour de la semaine local (1 = lundi … 7 = dimanche) et heure locale (0-23) d’un instant
+export const dayHourOf = (ts, tz = ZONE) => {
+  const p = parts(ts, tz)
+  const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()
+  return { dow: dow === 0 ? 7 : dow, hour: p.hour }
+}
+
+// Minuit local du jour (y, m, d) en millisecondes (m = 1…12 ; d peut déborder : 1er du mois suivant = d 1 de m + 1)
+const localMidnight = (y, m, d, tz) => {
+  const naive = Date.UTC(y, m - 1, d)
+  const guess = naive - offsetAt(naive, tz)
+  return naive - offsetAt(guess, tz)
+}
+
+// Fenêtre { start, end } du mois qui contient ts (1er 00:00 local → 1er du mois suivant 00:00 local)
+export const monthWindow = (ts = Date.now(), tz = ZONE) => {
+  const p = parts(ts, tz)
+  return { start: localMidnight(p.year, p.month, 1, tz), end: localMidnight(p.year, p.month + 1, 1, tz) }
+}
+
+// Mois précédent
+export const previousMonth = (ts = Date.now(), tz = ZONE) => monthWindow(monthWindow(ts, tz).start - 1, tz)
+
+// « novembre 2026 »
+export const monthLabel = (w, tz = ZONE) => new Intl.DateTimeFormat('fr-FR', { timeZone: tz, month: 'long', year: 'numeric' }).format(w.start + 3_600_000 * 12)
+
+// « 3 nov. »
+export const dayLabel = (ts, tz = ZONE) => new Intl.DateTimeFormat('fr-FR', { timeZone: tz, day: 'numeric', month: 'short' }).format(ts)

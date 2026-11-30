@@ -3,7 +3,7 @@ import { P } from '../config.js'
 import { ROLES, ROLE_ORDER } from '../game/roles.js'
 import { displaySegments, fitSegments, textW } from './names.js'
 import { txt, toJpeg, nameSvg } from './draw.js'
-import { W, MUTED, GOLD, HEADER_BOTTOM, svgPage, emojiImg, roleImg, panel, divider } from './kit.js'
+import { W, MUTED, GOLD, HEADER_BOTTOM, svgPage, emojiImg, roleImg, panel, divider, pill, fitSize } from './kit.js'
 
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0)
 const GREEN = '#3ddc84'
@@ -35,9 +35,71 @@ const levelBand = (y, lv, prestige, xpWeek) => {
   return { svg, h }
 }
 
+// Raccourcit avec « … » pour tenir dans maxW
+const clip = (text, size, maxW) => {
+  if (textW(text, size) <= maxW) return text
+  let t = text
+  while (t.length > 1 && textW(`${t}…`, size) > maxW) t = t.slice(0, -1)
+  return `${t.trimEnd()}…`
+}
+
+// Bandeau d’identité : surnom (style de jeu) avec sa justification chiffrée, titres gagnés, prochain titre.
+// identity : { style: { emoji, label, reason } | null, pending: { games, need } | null, titles: { earned: [{ label }], next: { label, what, have, need } | null } }
+const identityBand = (y, { style, pending, titles }) => {
+  let svg = ''
+  const BLUE_ = '#7fb2ff'
+  const bh = 104
+  svg += panel(48, y, 804, bh, { fill: BLUE_, opacity: 0.1, stroke: BLUE_, rx: 20 })
+  if (style) {
+    svg += emojiImg(style.emoji, 70, y + 20, 64)
+    svg += txt(152, y + 48, fitSize(style.label, 36, 680, { bold: true, min: 26 }), '#ffffff', style.label, { bold: true, anchor: 'start' })
+    const rs = fitSize(style.reason, 24, 680, { min: 22 })
+    svg += txt(152, y + 84, rs, MUTED, clip(style.reason, rs, 680), { anchor: 'start' })
+  } else if (pending) {
+    const left = Math.max(1, pending.need - pending.games)
+    svg += txt(72, y + 46, 34, '#ffffff', 'SURNOM', { bold: true, anchor: 'start' })
+    svg += txt(72, y + 82, 24, MUTED, `Encore ${left} partie${left > 1 ? 's' : ''} pour le découvrir (${pending.games}/${pending.need})`, { anchor: 'start' })
+  }
+  let h = bh
+
+  const earned = titles?.earned || []
+  if (earned.length) {
+    // Pastilles de titres sur au plus 2 lignes ; le reste est résumé par « +N »
+    let x = 48
+    let row = 0
+    let shown = 0
+    const rowY = (r) => y + h + 16 + r * 58 + 29
+    for (const t of earned) {
+      const p = pill(x, rowY(row), t.label, GOLD, { size: 24, anchor: 'start' })
+      if (x + p.w > 852) {
+        if (row === 1) break
+        row = 1
+        x = 48
+        const p2 = pill(x, rowY(row), t.label, GOLD, { size: 24, anchor: 'start' })
+        svg += p2.svg
+        x += p2.w + 12
+      } else {
+        svg += p.svg
+        x += p.w + 12
+      }
+      shown++
+    }
+    if (shown < earned.length) svg += txt(852, rowY(row) + 8, 24, MUTED, `+${earned.length - shown}`, { anchor: 'end', bold: true })
+    h += 16 + (row + 1) * 58
+  }
+  if (titles?.next) {
+    const n = titles.next
+    const line = `Prochain titre : ${n.label} (${n.have}/${n.need} ${n.what})`
+    const s = fitSize(line, 24, 804, { min: 22 })
+    svg += txt(52, y + h + 38, s, MUTED, clip(line, s, 804), { anchor: 'start' })
+    h += 52
+  }
+  return { svg, h }
+}
+
 // entry : résultat de statsOf() (global) ou periodStatsOf() (semaine) • rank : { rank, total } ou null • recent : derniers rôles reçus
 // level : levelOf(xp) • prestige : nombre de prestiges • period : 'week' | 'global' • periodLabel : « 23 nov. – 29 nov. » ou « Depuis le début »
-export const statsCard = ({ entry: e, rank = null, recent = [], level = null, prestige = 0, period = 'global', periodLabel = '' }) => {
+export const statsCard = ({ entry: e, rank = null, recent = [], level = null, prestige = 0, period = 'global', periodLabel = '', identity = null }) => {
   const favorite = Object.entries(e.roles).sort((a, b) => b[1] - a[1])[0]?.[0] || 'villageois'
   const rate = pct(e.wins, e.played)
   const wolfGames = e.roles.loup || 0
@@ -55,6 +117,13 @@ export const statsCard = ({ entry: e, rank = null, recent = [], level = null, pr
   // Niveau et XP
   if (level) {
     const band = levelBand(y, level, prestige, period === 'week' ? e.xpWeek ?? 0 : null)
+    body += band.svg
+    y += band.h + 24
+  }
+
+  // Surnom et titres
+  if (identity) {
+    const band = identityBand(y, identity)
     body += band.svg
     y += band.h + 24
   }

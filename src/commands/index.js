@@ -14,8 +14,9 @@ import { infoCommands } from './info.js'
 import { lobbyCommands, openGame } from './lobby.js'
 import { playCommands } from './play.js'
 import { adminCommands } from './admin.js'
+import { insightCommands } from './insights.js'
 
-const COMMANDS = [...infoCommands, ...lobbyCommands, ...playCommands, ...adminCommands]
+const COMMANDS = [...infoCommands, ...insightCommands, ...lobbyCommands, ...playCommands, ...adminCommands]
 
 const BY_NAME = new Map()
 for (const cmd of COMMANDS) for (const name of cmd.names) BY_NAME.set(name, cmd)

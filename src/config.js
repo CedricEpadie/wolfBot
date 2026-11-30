@@ -103,6 +103,9 @@ export const CMD_COOLDOWNS = {
   top: seconds('COOLDOWN_TOP', 60),
   stats: seconds('COOLDOWN_STATS', 30),
   etat: seconds('COOLDOWN_ETAT', 15),
+  versus: seconds('COOLDOWN_VERSUS', 30),
+  records: seconds('COOLDOWN_RECORDS', 60),
+  groupe: seconds('COOLDOWN_GROUPE', 60),
 }
 
 // ───────── Semaines, XP et niveaux ─────────
@@ -125,3 +128,8 @@ export const LEVEL_BASE_XP = Math.max(1, Math.floor(Number(process.env.LEVEL_BAS
 export const LEVEL_STEP_GROWTH = Math.max(0, Math.floor(Number(process.env.LEVEL_STEP_GROWTH ?? 15)) || 0)
 // Niveau à partir duquel on peut « passer prestige » (retour au niveau 1, étoile en plus)
 export const PRESTIGE_LEVEL = Math.max(2, Math.floor(Number(process.env.PRESTIGE_LEVEL)) || 20)
+
+// ───────── Surnoms (style de jeu) ─────────
+// Le style est calculé sur les STYLE_WINDOW_GAMES dernières parties d'un joueur, à partir de STYLE_MIN_GAMES parties.
+export const STYLE_WINDOW_GAMES = Math.max(3, Math.floor(Number(process.env.STYLE_WINDOW_GAMES)) || 10)
+export const STYLE_MIN_GAMES = Math.max(2, Math.floor(Number(process.env.STYLE_MIN_GAMES)) || 4)

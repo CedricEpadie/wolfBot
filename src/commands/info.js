@@ -3,7 +3,9 @@ import { P, INFO_DELIVERY, PRESTIGE_LEVEL, ROLE_TOP_MIN_GAMES_GLOBAL, ROLE_TOP_M
 import { say, sendCard, sendInfoCard } from '../whatsapp/messaging.js'
 import { norm, num, onCooldown, tag } from '../utils.js'
 import { games } from '../state.js'
-import { passPrestige, periodStatsOf, rankOf, roleTop, statsOf, topOf, weeklyRankOf, weeklyTop } from '../persistence/stats.js'
+import { numOf, passPrestige, periodStatsOf, rankOf, roleTop, statsOf, topOf, weeklyRankOf, weeklyTop } from '../persistence/stats.js'
+import { rivalsOf, styleInfoOf, titleStats } from '../persistence/insights.js'
+import { titleProgress } from '../titles.js'
 import { levelOf, prestigeMark, xpToReach } from '../progress.js'
 import { weekLabel, weekWindow } from '../periods.js'
 import { recentRoles } from '../persistence/roleHistory.js'
@@ -111,7 +113,27 @@ const showStats = async ({ chat, me, mentioned, args }) => {
     (global ? '' : `\n\n📜 *${P}loup stats global* : depuis le début`)
   const probe = { ids, num: [...ids][0] }
   const recent = recentRoles(chat, [probe], 6).get(probe) || []
-  return sendInfoCard(chat, () => statsCard({ entry: e, rank, recent, level: lv, prestige: total.prestige, period: global ? 'global' : 'week', periodLabel: label }), text, { caption: `📈 *Statistiques de ${tag(who)}*`, mentions: [who] })
+
+  // Surnom, titres, bête noire et victime (calculés à partir du journal des parties et des votes)
+  const pn = numOf(chat, ids)
+  const si = styleInfoOf(chat, pn)
+  const titles = titleProgress(titleStats(chat, pn))
+  const rivals = rivalsOf(chat, pn)
+  const identity = { style: si.style ? { emoji: si.style.emoji, label: si.style.label, reason: si.reason } : null, pending: si.style ? null : { games: si.games, need: si.need }, titles }
+  const extra = [
+    si.style ? `🏷️ Surnom : ${si.style.emoji} *${si.style.label}* — ${si.reason}` : `🏷️ Surnom : encore ${Math.max(1, si.need - si.games)} partie(s) pour le découvrir (${si.games}/${si.need})`,
+    titles.earned.length ? `🎖️ Titres : ${titles.earned.map((t) => t.label).join(', ')}` : '',
+    titles.next ? `🎯 Prochain titre : ${titles.next.label} (${titles.next.have}/${titles.next.need} ${titles.next.what})` : '',
+  ]
+  const rivalLines = [
+    rivals.nemesis ? `😈 Bête noire : ${displayName(rivals.nemesis)} — ${rivals.nemesis.n} votes contre toi${rivals.nemesis.wrong ? `, dont ${rivals.nemesis.wrong} à tort` : ''}` : '',
+    rivals.target ? `🎯 Ta cible favorite : ${displayName(rivals.target)} — ${rivals.target.n} votes` : '',
+    rivals.unmasked ? `🕵️ Loup le plus démasqué : ${displayName(rivals.unmasked)} — ${rivals.unmasked.n} fois` : '',
+  ]
+  const more = [...extra, ...rivalLines].filter(Boolean).join('\n')
+  // Les noms de la bête noire et de la victime sont écrits sans mention : personne n’est notifié
+  const caption = `📈 *Statistiques de ${tag(who)}*${rivalLines.some(Boolean) ? `\n\n${rivalLines.filter(Boolean).join('\n')}` : ''}`
+  return sendInfoCard(chat, () => statsCard({ entry: e, rank, recent, level: lv, prestige: total.prestige, period: global ? 'global' : 'week', periodLabel: label, identity }), `${text}\n\n${more}`, { caption, mentions: [who] })
 }
 
 // Prestige : à partir du niveau PRESTIGE_LEVEL, retour au niveau 1 avec une étoile de plus (victoires et statistiques conservées)

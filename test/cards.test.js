@@ -81,6 +81,45 @@ test('carte de statistiques : joueur expérimenté, nouveau joueur, nom long à 
   await check(await stats.statsCard({ entry: { ...base, name: '', played: 1, wins: 0, winsWolf: 0, winsVillage: 0, survived: 0, mayor: 0, streak: 0, bestStreak: 0, roles: { villageois: 1 } }, rank: null, recent: [] }), 'stats nouveau', 1400)
 })
 
+test('cartes de la phase 3 : surnom et titres, duel, panthéon, portrait du groupe', async () => {
+  const ins = await import('../src/cards/insightCards.js')
+  const j = (i) => mkPlayer(i).jid
+  const base = { jid: j(1), name: NAMES[5] + ' 🔥', played: 23, wins: 11, winsWolf: 4, winsVillage: 7, survived: 9, mayor: 3, streak: 2, bestStreak: 5, roles: { loup: 7, villageois: 6, sorciere: 3, voyante: 2, garde: 2, chasseur: 1, necromancien: 1, mentaliste: 1 } }
+  const { levelOf } = await import('../src/progress.js')
+  const allTitles = ['Menteur né', 'Détective', 'Increvable', 'Élu du peuple', 'Sur une lancée', 'Vétéran', 'Légende'].map((label) => ({ label }))
+  // surnom + 7 titres (retour à la ligne, puis « +N ») + prochain titre : la carte reste de taille raisonnable
+  await check(await stats.statsCard({ entry: base, rank: { rank: 2, total: 14 }, recent: ['loup', 'sorciere'], level: levelOf(900), prestige: 1, period: 'global', periodLabel: 'Depuis le début', identity: { style: { emoji: '🕵️', label: 'Le Fin Limier', reason: '78 % de ses votes sur des loups (14/18)' }, pending: null, titles: { earned: allTitles, next: { label: 'Détective', what: 'loups démasqués', have: 3, need: 5 } } } }), 'stats surnom + titres', 2700)
+  await check(await stats.statsCard({ entry: base, rank: null, recent: [], level: levelOf(0), identity: { style: null, pending: { games: 1, need: 4 }, titles: { earned: [], next: null } } }), 'stats sans surnom', 2500)
+  await check(await stats.statsCard({ entry: base, level: levelOf(50), identity: { style: { emoji: '🐑', label: 'La Tête de Turc', reason: '2 votes contre lui par partie, en étant innocent (le groupe : 0,7) — une explication volontairement très longue' }, pending: null, titles: { earned: allTitles.slice(0, 2), next: null } } }), 'stats raison longue', 2500)
+
+  const a = { name: NAMES[0], jid: j(1), level: 12, prestige: 2, style: { emoji: '🗣️', label: 'Le Bavard' } }
+  const b = { name: NAMES[5], jid: j(2), level: 7, prestige: 0, style: null }
+  const rows = [
+    { label: 'Niveau', a: '12 ★', b: '7', better: 'a' },
+    { label: 'Parties', a: '23', b: '31', better: 'b' },
+    { label: 'Taux de victoire', a: '48 %', b: '48 %', better: null },
+    { label: 'Victoires en village', a: '7', b: '9', better: 'b' },
+  ]
+  await check(await ins.versusCard({ a, b, rows, together: ['4 parties jouées ensemble.', 'Aïcha gagne quand Fabrice perd : 2 fois • Fabrice : 1 fois.'], compat: '🗣️ Le Bavard (19 msg/partie) contre 🤐 Le Silencieux (3 msg/partie) : le choc des méthodes', subtitle: 'depuis le début' }), 'duel', 2400)
+  await check(await ins.versusCard({ a, b, rows: rows.slice(0, 2), subtitle: 'semaine du 30 nov. – 6 déc.' }), 'duel minimal', 2400)
+
+  const holder = { name: NAMES[0], jid: j(1) }
+  const records = [
+    { icon: '🔥', title: 'Plus longue série de victoires', holder, value: '7 d’affilée', detail: '' },
+    { icon: '🎭', title: 'Plus grand bluff (loup gagnant)', holder: { name: NAMES[5] + ' 🔥', jid: j(2) }, value: '9 votes', detail: 'contre lui, le 3 nov.' },
+    { icon: '⏳', title: 'Plus longue partie', holder: null, plain: '6 nuits • 14 joueurs', detail: '3 nov.' },
+    { icon: '🏅', title: 'Plus gros score (une semaine)', holder: null, value: '', detail: '' },
+  ]
+  const hall = [{ name: NAMES[0], jid: j(1), prestige: 2, date: '3 nov.' }, { name: NAMES[3], jid: j(4), prestige: 1, date: '9 nov.' }]
+  await check(await ins.recordsCard({ records, hall, subtitle: 'Les records à vie du groupe' }), 'panthéon', 2400)
+  await check(await ins.recordsCard({ records: records.slice(2), hall: [] }), 'panthéon sans prestige', 2400)
+
+  const tiles = [{ value: 48, label: 'parties', color: '#7fb2ff' }, { value: 12, label: 'joueurs', color: '#3ddc84' }, { value: '58 %', label: 'victoires des loups', color: '#ff4d4d' }]
+  const grows = [{ icon: '📅', label: 'Vous jouez surtout', value: 'le samedi, vers 20 h' }, { icon: '🏆', label: 'Rôle le plus gagnant', value: 'Sorcière — 61 % (18 parties)' }, { icon: '🕵️', label: 'Style dominant', value: 'Le Fin Limier' }]
+  await check(await ins.groupCard({ subtitle: 'Portrait du groupe', tiles, rows: grows, trend: { title: 'Tendance : novembre 2026 / octobre 2026', lines: ['Parties : 22 (▲ +6)', 'Victoires des loups : 58 % (▼ −7 pts)'] } }), 'portrait du groupe', 2400)
+  await check(await ins.groupCard({ tiles, rows: grows.slice(0, 1) }), 'portrait minimal', 2400)
+})
+
 test('les icônes d’en-tête sont bien dessinées (les images de rôles sont chargées APRÈS l’import des cartes)', async () => {
   for (const [label, buf] of [['règles', await info.rulesCard()], ['rôles', await info.rolesCard()], ['composition', await info.compositionCard()], ['composition réelle', await info.gameCompositionCard(composition(10))]]) {
     const { data, info: i } = await sharp(buf).extract({ left: 48, top: 36, width: 108, height: 100 }).raw().toBuffer({ resolveWithObject: true })

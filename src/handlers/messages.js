@@ -23,6 +23,16 @@ const handleGameText = async (chat, me, mentioned) => {
   return registerVote(g, voter, mentioned[0])
 }
 
+// Compte les messages écrits (texte, hors commandes) par un joueur en vie pendant les phases de discussion :
+// sert au surnom « Le Bavard » / « Le Silencieux » (voir style.js). Les morts sont réduits au silence : leurs messages ne passent pas ici.
+const TALK_PHASES = new Set(['day', 'vote', 'mayor', 'tie', 'succession', 'hunter'])
+const countMessage = (chat, me) => {
+  const g = games.get(chat)
+  if (!g || !TALK_PHASES.has(g.phase)) return
+  const p = findPlayer(g, me.ids)
+  if (p?.alive) p.msgs = (p.msgs || 0) + 1
+}
+
 // ───────── Réception des messages ─────────
 export const onMessage = async (m) => {
   if (!m.message || !m.key?.remoteJid) return
@@ -77,5 +87,8 @@ export const onMessage = async (m) => {
     if (!isCmd && (await handlePrivate(me, text))) return
   }
   if (text.startsWith(P)) return handleCommand(chat, isGroup, me, text, mentioned)
-  if (isGroup) return handleGameText(chat, me, mentioned)
+  if (isGroup) {
+    countMessage(chat, me)
+    return handleGameText(chat, me, mentioned)
+  }
 }

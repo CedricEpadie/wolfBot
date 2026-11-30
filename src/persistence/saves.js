@@ -26,6 +26,7 @@ const serialize = (g, resumeAt) => ({
     alive: p.alive,
     warnedDead: !!p.warnedDead,
     wasMayor: !!p.wasMayor,
+    msgs: p.msgs || 0,
     death: p.death || null,
   })),
   deadGroup: g.deadGroup ? { jid: g.deadGroup.jid, added: [...g.deadGroup.added].map((p) => p.num) } : null,
